@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tri des dongles USB</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE  atelier calme et précis : un assistant qui guide une action à la fois
+   IDEA   la fiche d'établi : étiquettes Dymo noires, un dongle traité après l'autre
+   PICTURE l'assistant lui-même : liste des dongles dessinés à gauche, étape en cours en grand à droite
+   COLOUR blanc, encre #16181b, orange atelier #c93d0c, plastique gris #eef0ec, ruban Dymo noir ; nuit #121416
+   TYPE   Barlow Condensed (lettrage d'étiqueteuse) + Barlow
+   LAYOUT titre en haut ; outil d'analyse ; assistant pleine largeur ; adresses */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121416);--ink:light-dark(#16181b,#eef0f2);--soft:light-dark(#5a6068,#a5abb3);
+--line:light-dark(#dcdfe3,#2b2f35);--card:light-dark(#f6f7f5,#1a1d20);--bin:light-dark(#eef0ec,#1c2023);--binedge:light-dark(#d3d7cf,#30353b);
+--acc:light-dark(#c93d0c,#ff8c5a);--onacc:light-dark(#ffffff,#1a0b04);--accbg:light-dark(#fff1ea,#2e1910);
+--tape:#0d0e10;--tapeink:#f4f5f6;--metal:light-dark(#b8bdc4,#7d848c);
+--ok:light-dark(#0b6b3a,#6fd9a0);--warn:light-dark(#8a4b00,#ffb86b);--bad:light-dark(#9a1f1f,#ff8f8f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.05;letter-spacing:-.01em;text-wrap:balance;margin:0 0 10px}
+h1{font-size:clamp(36px,5.4vw,52px)}h2{font-size:32px}h3{font-size:clamp(24px,3vw,30px)}
+.lead{color:var(--soft);max-width:68ch;margin:0 0 26px}
+.num{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:6px;background:var(--tape);color:var(--tapeink);font:700 18px "Barlow Condensed",sans-serif;margin-right:10px;vertical-align:3px}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:500}
+button:hover{border-color:var(--ink)}
+button.pri{background:var(--acc);color:var(--onacc);border-color:var(--acc);font-weight:600}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+textarea{width:100%;min-height:150px;padding:12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-family:ui-monospace,Menlo,monospace;font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.hint{font-size:15px;color:var(--soft)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:.88em;background:var(--card);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.panel[hidden]{display:none}
+/* premier écran : outil */
+.top2{max-width:860px}
+.tool{border:1px solid var(--line);border-radius:12px;padding:clamp(16px,2.4vw,24px);background:var(--bg)}
+.tool h2{font-size:26px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.eyes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:8px}
+.eyes button{text-align:left;height:auto;padding:10px 12px;line-height:1.3;display:grid;gap:2px}
+.eyes b{font-size:16px}.eyes span{font-size:14px;color:var(--soft)}
+.ps{margin:0 0 12px;padding-left:22px;font-size:16px}.ps li{margin-bottom:4px}
+#pastebox[hidden]{display:none}
+.why{margin-top:12px;border:1px solid var(--line);border-radius:8px;padding:8px 14px;font-size:15px}
+.why summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
+.why p{margin:8px 0}
+.msg{margin-top:12px;font-size:16px;font-weight:600}
+.known{font-size:14px;color:var(--soft);margin-top:10px}
+/* assistant */
+#wizard[hidden]{display:none}
+.wz{display:grid;grid-template-columns:270px minmax(0,1fr);gap:20px;margin-top:16px;align-items:start}
+@media(max-width:860px){.wz{grid-template-columns:minmax(0,1fr)}}
+.list{display:flex;flex-direction:column;gap:8px}
+@media(max-width:860px){.list{flex-direction:row;overflow-x:auto;padding-bottom:4px}.list button{flex:none;width:220px}}
+.list button{text-align:left;height:auto;padding:10px 12px;line-height:1.3;display:grid;grid-template-columns:38px minmax(0,1fr);column-gap:10px;row-gap:2px;align-items:center}
+.list svg{grid-row:1/4;width:38px;height:16px}
+.list button[aria-current=true]{border:2px solid var(--acc);background:var(--accbg)}
+.list b{font-size:16px}.list small{font-size:14px;color:var(--soft)}
+.st-done{color:var(--ok)!important;font-weight:600}
+.screen{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:clamp(18px,3vw,30px)}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center;margin-bottom:14px}
+.badge{font-size:14px;font-weight:600;padding:3px 10px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.k-ok{color:var(--ok)}.k-warn{color:var(--warn)}.k-bad{color:var(--bad)}
+.id{font-family:ui-monospace,Menlo,monospace;font-size:13px;color:var(--soft)}
+.os{display:flex;gap:4px;align-items:center;font-size:15px;color:var(--soft);flex-wrap:wrap}
+.os button{min-height:38px;padding:0 10px;font-size:15px}
+.note{background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--tape);border-radius:8px;padding:10px 14px;font-size:16px;margin:12px 0}
+.q{font-size:19px;font-weight:600;margin:18px 0 10px}
+.choices{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:10px}
+.choices button{text-align:left;height:auto;padding:14px 16px;line-height:1.35;display:grid;gap:3px;background:var(--bg);align-content:start}
+.choices button:hover{border-color:var(--acc)}
+.choices b{font-size:17px}.choices span{font-size:15px;color:var(--soft)}
+.rec{font-size:13px;font-weight:600;color:var(--acc)}
+.choices .tape{justify-self:start;font-size:13px;margin-top:4px}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:6px 0 18px}
+.bar i{display:block;height:100%;background:var(--acc);transition:width .3s}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+.step p{margin:0 0 12px;max-width:64ch}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:0 0 8px;font:14px/1.5 ui-monospace,Menlo,monospace;overflow-x:auto}
+.lk{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.lk a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:8px;background:var(--accbg);color:var(--acc);font-weight:600;text-decoration:none;font-size:16px}
+.lk a::after{content:"↗";margin-left:6px;font-weight:400}
+.tpl{white-space:pre-wrap}
+.nav{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
+.done{font-size:44px;color:var(--ok);line-height:1}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="dg" viewBox="0 0 40 16"><rect x="25" y="3.5" width="14" height="9" rx="1" fill="var(--metal)"/><rect x="29" y="6" width="2.5" height="2" fill="var(--bin)"/><rect x="33.5" y="6" width="2.5" height="2" fill="var(--bin)"/><rect x="1" y="1" width="27" height="14" rx="4" fill="currentColor"/><rect x="4" y="3" width="18" height="2" rx="1" fill="#fff" opacity=".22"/></symbol></svg>
+
+<section class="band"><div class="wrap">
+<h1>Que faire de ce tiroir de dongles ?</h1>
+<p class="lead">Fais reconnaître tes dongles, choisis-en un, et l'assistant te guide écran par écran jusqu'à sa seconde vie.</p>
+
+<div class="top2">
+<div class="tool">
+  <h2><span class="num">1</span>Reconnaître mes dongles</h2>
+  <div class="tabs">
+    <button id="t-ps" aria-pressed="true">Tous d'un coup (PowerShell)</button>
+    <button id="t-paste" aria-pressed="false">Coller l'ID à la main</button>
+    <button id="t-eye" aria-pressed="false">Identifier à l'œil</button>
+    <button id="t-hid" aria-pressed="false">Détecter (Chrome, Edge)</button>
+  </div>
+  <div class="panel" id="p-ps">
+    <p class="hint" style="margin:0 0 10px">La méthode la plus complète sous Windows : une commande liste <b>tous</b> les périphériques USB branchés (récepteurs, WiFi, Bluetooth, TNT, Ethernet, cartes son) et les copie dans le presse-papiers.</p>
+    <ol class="ps">
+      <li>Branche tous les dongles à trier (un hub USB aide).</li>
+      <li>Clic droit sur le bouton Démarrer → <b>Terminal</b> (ou « Windows PowerShell »). Pas besoin des droits administrateur.</li>
+      <li>Copie la commande, colle-la dans le terminal (clic droit ou Ctrl+V), puis Entrée. <b>Rien ne s'affiche, c'est normal</b> : la liste est dans le presse-papiers.</li>
+      <li>Reviens ici, colle dans la zone ci-dessous, puis Analyser.</li>
+    </ol>
+    <pre id="pscmd">Get-PnpDevice -PresentOnly | ? InstanceId -like 'USB\VID_*' | % InstanceId | Set-Clipboard</pre>
+    <div class="row" style="margin-top:0"><button id="pscopy">Copier la commande</button><span class="hint" id="psmsg" role="status"></span></div>
+    <details class="why"><summary>Que fait cette commande ?</summary>
+      <p><code>Get-PnpDevice -PresentOnly</code> demande à Windows la liste des périphériques branchés en ce moment, comme le Gestionnaire de périphériques. <code>? InstanceId -like 'USB\VID_*'</code> ne garde que ceux branchés en USB. <code>% InstanceId</code> extrait leur identifiant (fabricant VID et modèle PID). <code>Set-Clipboard</code> copie le tout.</p>
+      <p>Elle ne fait que lire : rien n'est modifié, installé ni envoyé sur Internet, et l'analyse se fait dans cette page. La liste contient aussi ce qui est intégré au PC en USB (webcam, lecteur d'empreintes, Bluetooth interne) : ces lignes ressortent en « À identifier » ou « Interne ». Astuce : lance-la une fois sans dongle pour repérer ces intrus.</p>
+      <p><b>Mac :</b> <code>system_profiler SPUSBDataType | pbcopy</code> dans le Terminal. <b>Linux :</b> <code>lsusb</code>. Les deux sorties se collent telles quelles.</p>
+    </details>
+  </div>
+  <div class="panel" id="p-paste" hidden>
+    <p class="hint" style="margin:0"><b>Windows :</b> Gestionnaire de périphériques → clic droit sur le dongle → Propriétés → Détails → « ID du matériel » → copier la 1re ligne. <b>Linux :</b> sortie de <code>lsusb</code>. Un dongle par ligne, autant que tu veux.</p>
+  </div>
+  <div id="pastebox">
+    <label for="src" class="hint" style="display:block;margin-top:12px">Colle ici la liste ou les ID :</label>
+    <textarea id="src" spellcheck="false" placeholder="USB\VID_046D&amp;PID_C52B\5&amp;2A1B3C4D&amp;0&amp;2"></textarea>
+    <div class="row"><button class="pri" id="go">Analyser</button><button id="demo">Voir un exemple</button></div>
+  </div>
+  <div class="panel" id="p-eye" hidden>
+    <p class="hint" style="margin:0 0 12px">Choisis ce que tu vois sur le dongle.</p>
+    <div class="eyes" id="eyes"></div>
+  </div>
+  <div class="panel" id="p-hid" hidden>
+    <p class="hint" style="margin:0">Pour les récepteurs de souris, claviers et manettes, dans Chrome ou Edge sur ordinateur. Les clés WiFi, Bluetooth, TNT et Ethernet n'apparaissent pas ici : utilise « Tous d'un coup (PowerShell) ».</p>
+    <div class="row"><button class="pri" id="hid">Choisir un récepteur branché</button></div>
+  </div>
+  <div class="msg" id="msg" role="status"></div>
+  <p class="known" id="known"></p>
+</div>
+
+</div>
+
+<div id="wizard" hidden>
+  <h2 style="margin-top:40px"><span class="num">2</span>Choisir un dongle et se laisser guider</h2>
+  <div class="wz">
+    <nav class="list" id="list" aria-label="Dongles reconnus"></nav>
+    <div class="screen" id="screen" aria-live="polite"></div>
+  </div>
+</div>
+</div></section>
+
+
+
+<script>
+{
+const L={
+ opt:['Télécharger Logi Options+','https://www.logitech.com/fr-fr/software/logi-options-plus.html'],
+ unif:['Unifying Software (ancien outil)','https://support.logi.com/hc/articles/360025297913'],
+ fut:['Télécharger le Firmware Update Tool','https://support.logi.com/hc/articles/360034378874'],
+ sec:['Pourquoi : avis de sécurité Logitech','https://support.logi.com/hc/articles/360026159553'],
+ other:['Guide Logitech : changer de récepteur','https://support.logi.com/hc/articles/360023190334'],
+ boltM:['Guide : appairer une souris Bolt','https://support.logi.com/hc/articles/15463439263895'],
+ boltK:['Guide : appairer un clavier Bolt','https://support.logi.com/hc/articles/15463421009559'],
+ soft:['Logiciels Logitech (G HUB)','https://www.logitech.com/fr-fr/software'],
+ solaar:['Solaar','https://github.com/pwr-Solaar/Solaar'],
+ fwupd:['fwupd','https://fwupd.org/'],
+ arch:['ArchWiki : récepteur Unifying','https://wiki.archlinux.org/title/Logitech_Unifying_receiver'],
+ wiki:['Wikipédia : Unifying','https://en.wikipedia.org/wiki/Logitech_Unifying_receiver'],
+ lhw:['Chercher l’ID sur linux-hardware.org','https://linux-hardware.org/'],
+ usbwifi:['Guide USB-WiFi (Linux)','https://github.com/morrownr/USB-WiFi'],
+ chips:['Tableau des chipsets WiFi','https://github.com/morrownr/USB-WiFi/blob/main/home/USB_WiFi_Chipsets.md'],
+ mon:['Guide du mode moniteur','https://github.com/morrownr/Monitor_Mode'],
+ ap:['Tutoriel point d’accès Raspberry Pi','https://github.com/morrownr/7612u/blob/main/Bridged_Wireless_Access_Point.md'],
+ rpi:['Documentation Raspberry Pi','https://www.raspberrypi.com/documentation/'],
+ wsh:['Wireshark','https://www.wireshark.org/'],
+ btlist:['Clés Bluetooth fiables (Linux)','https://github.com/morrownr/USB-WiFi/blob/main/home/Recommended_Bluetooth_Adapters_for_Linux.md'],
+ xone:['Pilote xone (Linux)','https://github.com/medusalix/xone'],
+ xsup:['Assistance Xbox','https://support.xbox.com/fr-FR/'],
+ zadig:['Télécharger Zadig','https://zadig.akeo.ie/'],
+ sdrpp:['Télécharger SDR++','https://www.sdrpp.org/'],
+ rtlsdr:['RTL-SDR : guides et antennes','https://www.rtl-sdr.com/'],
+ corsair:['Corsair (iCUE)','https://www.corsair.com/'],razer:['Razer (Synapse)','https://www.razer.com/'],ssgg:['SteelSeries GG','https://steelseries.com/gg'],
+ lbc:['Déposer l’annonce sur Leboncoin','https://www.leboncoin.fr'],geev:['Donner sur Geev','https://www.geev.com'],rc:['Trouver un Repair Café','https://www.repaircafe.org/fr/'],
+ res:['Trouver une ressourcerie','https://www.ressourceries.info'],ademe:['Point de dépôt (ADEME)','https://quefairedemesdechets.ademe.fr'],eco:['Points de collecte Ecosystem','https://www.ecosystem.eco/donner-recycler/']
+};
+const NOCONV='Non : sa puce radio ne parle qu’un protocole 2,4 GHz propriétaire. Elle ne peut devenir ni clé WiFi ni clé Bluetooth.';
+const GIVEO=['give','Le donner','Ressourcerie, Repair Café, Geev.','Donner'];
+const KINDS={
+ unifying:{label:'Réutilisable',cls:'k-ok',sum:'Récepteur Unifying : il accepte jusqu’à 6 souris ou claviers Logitech portant l’étoile orange, de n’importe quel modèle.',
+  conv:'Non : puce Nordic nRF24, radio 2,4 GHz propriétaire. Reprogrammée, elle peut devenir un lien radio maison (projet avancé).',
+  q:'As-tu une souris ou un clavier Logitech avec l’étoile orange dessous, sans récepteur ?',
+  opts:[['pair','Oui : y appairer cet appareil','Redonne vie à une souris ou un clavier orphelin.','Réappairer',1],['spare','Le garder en secours ou pour un 2e PC','Mis à jour, testé, étiqueté.','Garder'],['sell','Le revendre','Très recherché, quelques euros.','Revendre'],GIVEO,['proj','Projet électronique','Radio 2,4 GHz reprogrammée (avancé).','Projet']]},
+ bolt:{label:'Réutilisable',cls:'k-ok',sum:'Récepteur Logi Bolt : jusqu’à 6 appareils portant le logo Bolt. Incompatible avec les appareils Unifying.',
+  conv:'Non : sa puce utilise une technologie Bluetooth Low Energy, mais le firmware est verrouillé par Logitech. Windows ne le verra jamais comme une clé Bluetooth.',
+  q:'As-tu une souris ou un clavier avec le logo Bolt dessous, sans récepteur ?',
+  opts:[['pair','Oui : y appairer cet appareil','Les appareils Bolt sont souvent vendus sans récepteur.','Réappairer',1],['spare','Le garder en secours ou pour un 2e PC','Mis à jour et étiqueté.','Garder'],['sell','Le revendre','Recherché, plus récent que l’Unifying.','Revendre'],GIVEO]},
+ lightspeed:{label:'Selon modèle',cls:'k-warn',sum:'Récepteur Lightspeed (gamme gaming G) : prévu pour une souris ou un clavier G précis.',conv:NOCONV,
+  q:'As-tu une souris ou un clavier Logitech G du même modèle que celui d’origine ?',
+  opts:[['pair','Oui : essayer de l’appairer','Avec G HUB, ou Solaar sous Linux.','Réappairer',1],['sell','Le revendre','À un joueur qui a perdu le sien.','Revendre'],GIVEO,['deee','Le recycler','Bac DEEE en magasin ou déchetterie.','DEEE']]},
+ gaming:{label:'Selon modèle',cls:'k-warn',sum:'Récepteur gaming (Corsair, Razer, SteelSeries…) : souvent prévu pour un modèle précis de souris, clavier ou casque.',conv:NOCONV,
+  q:'As-tu un appareil sans fil de la même marque, sans récepteur ?',
+  opts:[['pair','Oui : essayer de l’appairer','Avec le logiciel de la marque, si les modèles sont compatibles.','Réappairer',1],['sell','Le revendre','À quelqu’un qui a perdu le sien.','Revendre'],GIVEO,['deee','Le recycler','Bac DEEE en magasin ou déchetterie.','DEEE']]},
+ nano:{label:'Lié à sa souris',cls:'k-bad',sum:'Nano-récepteur Logitech (non Unifying) : appairé en usine avec un seul appareil.',conv:NOCONV,
+  q:'As-tu encore la souris ou le clavier d’origine ?',
+  opts:[['keep','Oui : les remettre ensemble','Vérifier qu’ils marchent, les garder ou les donner ensemble.','Garder',1],['try','Non, mais j’ai une autre souris Logitech','Tentative avec Solaar (Linux uniquement, certains modèles).','Réappairer'],['deee','Non : le recycler','Seul, il n’a plus d’usage.','DEEE']]},
+ generic:{label:'Lié à sa souris',cls:'k-bad',sum:'Récepteur 2,4 GHz propriétaire : appairé en usine avec une seule souris ou un seul clavier.',conv:NOCONV,
+  q:'As-tu encore la souris ou le clavier d’origine ?',
+  opts:[['keep','Oui : les remettre ensemble','Vérifier qu’ils marchent, les garder ou les donner.','Garder',1],['deee','Non : le recycler','Sans son appareil, il ne peut pas resservir.','DEEE']]},
+ xbox:{label:'Réutilisable',cls:'k-ok',sum:'Adaptateur sans fil Xbox : relie jusqu’à 8 manettes Xbox One ou Series (et des casques Xbox) à un PC, sans Bluetooth.',
+  conv:'Non : il parle le protocole Xbox Wireless, propre à Microsoft. Ce n’est ni du WiFi ni du Bluetooth classique.',
+  q:'As-tu une manette Xbox One ou Series ?',
+  opts:[['use','Oui : jouer sur PC sans fil','Moins de latence que le Bluetooth, casque Xbox compatible.','Garder',1],['sell','Le revendre','Recherché par les joueurs sur PC.','Revendre'],GIVEO]},
+ xbox360:{label:'Réutilisable',cls:'k-ok',sum:'Récepteur sans fil Xbox 360 pour PC : jusqu’à 4 manettes Xbox 360 sans fil.',
+  conv:'Non : protocole sans fil propre à la Xbox 360.',
+  q:'As-tu une manette Xbox 360 sans fil ?',
+  opts:[['use','Oui : jouer sur PC avec','Toujours très bien géré par les jeux PC.','Garder',1],['sell','Le revendre','Les manettes 360 sans fil sont encore nombreuses.','Revendre'],GIVEO]},
+ bt:{label:'Universelle',cls:'k-ok',sum:'Clé Bluetooth : fonctionne avec n’importe quel appareil Bluetooth.',conv:'C’est déjà une clé Bluetooth.',
+  q:'Que veux-tu en faire ?',
+  opts:[['use','Ajouter le Bluetooth à ce PC','Casque, manette, enceinte sur un PC qui n’en a pas.','Garder',1],['pi','La mettre sur un Raspberry Pi','Ou sur un vieux portable.','Projet'],['give','La donner','Utile à n’importe qui.','Donner']]},
+ wifi:{label:'Universelle',cls:'k-ok',sum:'Clé WiFi : se branche sur n’importe quel PC (pilote parfois à installer).',conv:'C’est déjà une clé WiFi.',
+  q:'Que veux-tu en faire ?',
+  opts:[['use','WiFi de secours ou pour un PC fixe','Le plus simple et le plus utile.','Garder',1],['ap','Point d’accès ou répéteur (Raspberry Pi)','Réseau invité, pièce mal couverte.','Projet'],['mon','Apprendre l’analyse réseau','Sur ton propre réseau, avec Wireshark.','Projet'],GIVEO]},
+ sdr:{label:'Universelle',cls:'k-ok',sum:'Clé TNT à puce RTL2832U : au-delà de la télé, elle devient un récepteur radio logiciel (SDR) d’environ 25 MHz à 1,7 GHz.',
+  conv:'Non : elle ne fait que recevoir. Mais elle capte la FM, la bande aviation, les positions d’avions, les satellites météo…',
+  q:'Que veux-tu en faire ?',
+  opts:[['sdr','En faire un récepteur radio (SDR)','FM, bande aviation, avions en direct (ADS-B).','Projet',1],GIVEO,['deee','La recycler','Si elle ne t’intéresse pas et personne autour.','DEEE']]},
+ eth:{label:'Universel',cls:'k-ok',sum:'Adaptateur USB-Ethernet : ajoute une prise réseau filaire à n’importe quel ordinateur.',conv:'Non : c’est une carte réseau filaire.',
+  q:'Que veux-tu en faire ?',
+  opts:[['use','Le garder pour dépanner','Portable sans prise RJ45, test de box, Raspberry Pi.','Garder',1],GIVEO]},
+ audio:{label:'Universelle',cls:'k-ok',sum:'Carte son USB : prises casque et micro sur n’importe quel ordinateur.',conv:'Non : c’est une carte son.',
+  q:'Que veux-tu en faire ?',
+  opts:[['use','La garder : micro-casque, son de secours','Utile quand la prise jack grésille.','Garder',1],['pi','Ajouter le son à un Raspberry Pi','Le Pi n’a pas d’entrée micro.','Projet'],GIVEO]},
+ intel:{label:'Interne',cls:'k-warn',sum:'Module Intel : c’est en général le Bluetooth intégré de ton PC, pas un dongle.',conv:'—',q:'Ce n’est probablement pas l’un de tes dongles.',opts:[['skip','D’accord, passer au suivant','Rien à faire pour celui-ci.','À trier',1]]},
+ unknown:{label:'À identifier',cls:'k-warn',sum:'Cet identifiant n’est pas dans la base de l’appli.',conv:'Dépend du modèle.',q:'On commence par l’identifier ?',opts:[['ident','Oui, m’aider à l’identifier','Trouver le modèle à partir de son ID.','À trier',1]]}
+};
+/* id : [nom, type, drapeaux] ; m = mode moniteur, c = mode CD pilote */
+const DB={
+ '046d:c52b':['Logitech Unifying (C-U0007)','unifying'],'046d:c532':['Logitech Unifying (C-U0008)','unifying'],
+ '046d:c548':['Logitech Bolt','bolt'],
+ '046d:c534':['Logitech Nano (MK270, M185…)','nano'],'046d:c52f':['Logitech Nano (M185, M187…)','nano'],'046d:c52e':['Logitech Nano (MK260, MK270)','nano'],
+ '046d:c526':['Logitech Nano','nano'],'046d:c531':['Logitech Nano','nano'],'046d:c537':['Logitech Nano','nano'],
+ '046d:c517':['Logitech 27 MHz (ancien)','generic'],
+ '046d:c539':['Logitech Lightspeed','lightspeed'],'046d:c53a':['Logitech Lightspeed','lightspeed'],'046d:c53d':['Logitech Lightspeed','lightspeed'],
+ '046d:c53f':['Logitech Lightspeed','lightspeed'],'046d:c541':['Logitech Lightspeed','lightspeed'],'046d:c545':['Logitech Lightspeed','lightspeed'],
+ '046d:c547':['Logitech Lightspeed','lightspeed'],'046d:c54d':['Logitech Lightspeed','lightspeed'],
+ '045e:0745':['Microsoft Nano Transceiver v1.0','generic'],'045e:07b2':['Microsoft Nano Transceiver v2.0','generic'],'045e:07a5':['Microsoft Wireless Receiver 1461C','generic'],
+ '045e:02e6':['Adaptateur sans fil Xbox (1re génération)','xbox'],'045e:02fe':['Adaptateur sans fil Xbox','xbox'],'045e:0719':['Récepteur sans fil Xbox 360 pour PC','xbox360'],
+ '0a12:0001':['Clé Bluetooth CSR (ou clone)','bt'],'0bda:8771':['Clé Bluetooth 5.0 Realtek RTL8761B','bt'],'2357:0604':['Clé Bluetooth TP-Link UB500 (BT 5.0)','bt'],
+ '0a5c:21e8':['Clé Bluetooth Broadcom BCM20702 (BT 4.0)','bt'],'0b05:17cb':['Clé Bluetooth ASUS USB-BT400','bt'],'1131:1001':['Clé Bluetooth ISSC (ancienne)','bt'],
+ '0bda:8179':['WiFi Realtek RTL8188EUS (N150)','wifi'],'0bda:8176':['WiFi Realtek RTL8188CUS (N150)','wifi'],'0bda:f179':['WiFi Realtek RTL8188FTV (N150)','wifi'],
+ '0bda:b711':['WiFi Realtek RTL8188GU (N150)','wifi'],'0bda:8178':['WiFi Realtek RTL8192CU (N300)','wifi'],'0bda:818b':['WiFi Realtek RTL8192EU (N300)','wifi'],
+ '0bda:b812':['WiFi Realtek RTL88x2BU (AC1200)','wifi'],'0bda:c811':['WiFi Realtek RTL8811CU (AC600)','wifi'],'0bda:c820':['WiFi + Bluetooth Realtek RTL8821CU (AC600)','wifi'],
+ '0bda:8812':['WiFi Realtek RTL8812AU (AC1200)','wifi','m'],'0bda:8813':['WiFi Realtek RTL8814AU (AC1900)','wifi','m'],'0bda:8187':['WiFi Realtek RTL8187 (Alfa AWUS036H)','wifi','m'],
+ '0bda:1a2b':['Clé WiFi Realtek en mode « CD pilote »','wifi','c'],
+ '2357:010c':['WiFi TP-Link TL-WN722N v2/v3','wifi'],'2357:0109':['WiFi TP-Link TL-WN823N v2','wifi'],'2357:0120':['WiFi TP-Link Archer T2U Plus','wifi'],
+ '2357:0115':['WiFi TP-Link Archer T4U v3','wifi'],'2357:012d':['WiFi TP-Link Archer T3U','wifi'],'2357:0138':['WiFi TP-Link Archer T3U Plus','wifi'],
+ '7392:7811':['WiFi Edimax EW-7811Un (N150)','wifi'],
+ '0cf3:9271':['WiFi Atheros AR9271 (N150)','wifi','m'],'0cf3:7015':['WiFi Atheros AR7010 (N300)','wifi','m'],
+ '148f:5370':['WiFi Ralink RT5370','wifi','m'],'148f:3070':['WiFi Ralink RT3070','wifi','m'],'148f:7601':['WiFi MediaTek MT7601U','wifi'],
+ '0e8d:7610':['WiFi MediaTek MT7610U (AC600)','wifi','m'],'148f:761a':['WiFi MediaTek MT7610U (AC600)','wifi','m'],'0b05:17d1':['WiFi ASUS USB-AC51','wifi','m'],
+ '0e8d:7612':['WiFi MediaTek MT7612U (AC1200)','wifi','m'],'0846:9053':['WiFi Netgear A6210','wifi','m'],'0e8d:7961':['WiFi MediaTek MT7921AU (WiFi 6)','wifi','m'],
+ '0bda:2838':['Clé TNT RTL2832U (RTL-SDR)','sdr'],'0bda:2832':['Clé TNT RTL2832U (RTL-SDR)','sdr'],
+ '0b95:1790':['Ethernet ASIX AX88179 (Gigabit)','eth'],'0b95:772b':['Ethernet ASIX AX88772B (100 Mb/s)','eth'],
+ '0bda:8153':['Ethernet Realtek RTL8153 (Gigabit)','eth'],'0bda:8152':['Ethernet Realtek RTL8152 (100 Mb/s)','eth'],
+ '0d8c:0014':['Carte son USB C-Media','audio']
+};
+const VENDORS={'046d':['Logitech (modèle inconnu)','nano'],'0a12':['Bluetooth CSR','bt'],'0a5c':['Bluetooth Broadcom','bt'],'8087':['Module Intel','intel'],
+ '0cf3':['WiFi Atheros','wifi'],'148f':['WiFi Ralink/MediaTek','wifi'],'0e8d':['WiFi MediaTek','wifi'],'2357':['WiFi TP-Link','wifi'],'7392':['WiFi Edimax','wifi'],
+ '0846':['WiFi Netgear','wifi'],'2001':['WiFi D-Link','wifi'],'0b05':['ASUS (WiFi ou Bluetooth)','unknown'],
+ '0bda':['Realtek (WiFi, Bluetooth ou Ethernet)','unknown'],'045e':['Récepteur Microsoft','generic'],'1ea7':['Récepteur 2,4 GHz générique','generic'],
+ '25a7':['Récepteur 2,4 GHz générique','generic'],'093a':['Récepteur PixArt (souris générique)','generic'],'1d57':['Récepteur 2,4 GHz générique','generic'],
+ '248a':['Récepteur 2,4 GHz générique','generic'],'062a':['Récepteur MosArt (générique)','generic'],'1915':['Récepteur Nordic (générique)','generic'],
+ '04d9':['Récepteur Holtek (générique)','generic'],'0458':['Récepteur Genius','generic'],'046a':['Récepteur Cherry','generic'],
+ '04f2':['Récepteur Chicony (HP, Lenovo…)','generic'],'03f0':['Récepteur HP','generic'],'413c':['Récepteur Dell','generic'],'17ef':['Récepteur Lenovo','generic'],
+ '1b1c':['Récepteur Corsair','gaming'],'1532':['Récepteur Razer','gaming'],'1038':['Récepteur SteelSeries','gaming'],'1e7d':['Récepteur Roccat','gaming'],
+ '0b95':['Ethernet ASIX','eth'],'0d8c':['Carte son USB C-Media','audio']};
+const SKIP=new Set(['1d6b']);
+const EYES=[['046d:c52b','Logitech, étoile orange','Récepteur Unifying'],['046d:c548','Logitech, logo « Bolt »','Récepteur Bolt'],
+ ['046d:c539','Logitech G / Lightspeed','Gamme gaming'],['046d:c534','Logitech sans logo','Nano-récepteur'],
+ ['x:gaming','Corsair, Razer, SteelSeries…','Récepteur gaming'],['x:generic','Autre marque de souris','HP, Dell, Microsoft, sans marque…'],
+ ['x:xbox','Adaptateur Xbox','« Xbox Wireless Adapter »'],['x:bt','Clé Bluetooth','Logo Bluetooth ou « BT »'],
+ ['x:wifi','Clé WiFi','Antenne ou « 150/300/600 Mbps »'],['x:sdr','Clé TNT','Prise d’antenne ronde'],
+ ['x:eth','Adaptateur Ethernet','Prise réseau RJ45'],['x:audio','Carte son USB','Prises jack casque et micro']];
+const DEST=['À trier','Garder','Réappairer','Revendre','Donner','Projet','DEEE'];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=new Date().toLocaleDateString('fr-FR',{month:'short',year:'numeric'});
+const icon=kind=>`<svg class="c-${(KINDS[kind]||KINDS.unknown).cls.slice(2)}" aria-hidden="true"><use href="#dg"/></svg>`;
+
+/* ---------- étapes guidées ---------- */
+const S=(t,p,o={})=>({t,p,...o});
+const FW={
+ win:S('Mettre à jour le firmware du récepteur','Télécharge le Firmware Update Tool et lance-le (pas d’installation). Juste avant, bouge la souris et appuie sur une touche pour réveiller les appareils. Clique sur Continuer, puis Mettre à jour. Ne débranche rien pendant la mise à jour. Si l’outil dit « à jour », c’est parfait.',{l:['fut','sec']}),
+ linux:S('Mettre à jour le firmware du récepteur','Ouvre un terminal et lance ces commandes. fwupd récupère le firmware officiel de Logitech.',{code:'sudo apt install fwupd\nfwupdmgr refresh\nfwupdmgr get-updates\nfwupdmgr update',l:['fwupd']})
+};FW.mac=FW.win;
+const TOOL={
+ win:S('Installer Logi Options+','Télécharge et installe Logi Options+ (gratuit). C’est l’outil officiel de Logitech pour appairer et régler souris et claviers.',{l:['opt']}),
+ linux:S('Installer Solaar','Solaar gère les récepteurs Logitech sous Linux.',{code:'sudo apt install solaar',l:['solaar']})
+};TOOL.mac=TOOL.win;
+const TEST=(what,how='déplacement, clics, molette (ou quelques touches pour un clavier). Le logiciel doit afficher l’appareil et son niveau de batterie.')=>S('Tester',`Vérifie ${what} : ${how}`);
+const LABEL=(d,extra)=>S('Étiqueter et ranger',`Colle un petit morceau de scotch sur le dongle : « ${d.name.split(' (')[0]} – ${extra} – ${today} ». Range-le dans une boîte « dongles prêts ».`);
+const SELLTXT={unifying:'Compatible avec toutes les souris et tous les claviers Logitech portant le logo Unifying (étoile orange). Jusqu’à 6 appareils.',
+ bolt:'Compatible avec les souris et claviers Logitech portant le logo Bolt. Incompatible Unifying.',
+ xbox:'Pour manettes Xbox One et Series sur PC Windows, jusqu’à 8 manettes.',xbox360:'Pour manettes Xbox 360 sans fil sur PC, jusqu’à 4 manettes.'};
+const SELL=d=>[S('Préparer l’annonce','Copie ce texte, prends une photo nette du dongle (avec le logo visible) et ajuste le prix (quelques euros, plus l’envoi en lettre suivie).',{tpl:`${d.name} – ID USB ${d.id}\nTesté le ${new Date().toLocaleDateString('fr-FR')}.\n${SELLTXT[d.kind]||'Pour souris, clavier ou casque compatible de la même marque : vérifiez la référence.'}\nEnvoi possible.`}),
+ S('Publier l’annonce','Dépose l’annonce dans la catégorie Informatique > Accessoires (ou Consoles et jeux vidéo pour la Xbox). Mets la référence exacte dans le titre : c’est ce que les gens cherchent.',{l:['lbc']})];
+const GIVE=S('Le donner','Choisis où le déposer : une ressourcerie ou un Repair Café le remettra à quelqu’un qui en a besoin, Geev permet de le donner à un voisin.',{l:['geev','rc','res']});
+const DEEE=S('Le déposer en collecte DEEE','Ne le jette pas à la poubelle : dépose-le dans un bac « petits appareils » (Darty, Boulanger, grandes surfaces) ou en déchetterie. Ces liens trouvent le point le plus proche.',{l:['ademe','eco']});
+const REF=S('Relever les références','Note la référence imprimée sur le récepteur et celle sous l’appareil : elles doivent correspondre à des modèles compatibles.');
+
+function steps(d,path,os){
+ const k=d.kind,lx=os==='linux';
+ if(k==='unifying'||k==='bolt'){
+  const PAIR={
+   win:k==='bolt'?S('Appairer l’appareil','Dans Options+, clique sur « Ajouter un appareil » (en haut à droite), puis « Récepteur Logi Bolt ». Mets la souris ou le clavier en appairage : appui long sur le bouton Connect jusqu’à ce que la LED clignote vite. Pour un clavier, tape le code affiché à l’écran puis Entrée.',{l:['boltM','boltK']})
+    :S('Appairer l’appareil','Dans Options+, clique sur « Ajouter un appareil » (en haut à droite) et suis l’assistant. Quand il le demande, éteins puis rallume la souris ou le clavier. Si Options+ ne voit pas le récepteur, utilise l’ancien Unifying Software, qui fait la même chose.',{l:['other','unif']}),
+   linux:S('Appairer l’appareil','Lance cette commande, puis allume (ou éteins et rallume) la souris ou le clavier dans les 20 secondes.',{code:'solaar pair\nsolaar show',l:['arch']})
+  };PAIR.mac=PAIR.win;
+  const fw=k==='bolt'?{...TOOL[os],p:TOOL[os].p+(!lx?' Il met aussi à jour le firmware du récepteur Bolt quand une mise à jour existe.':'')}:FW[os];
+  const base=[fw];
+  if(path==='pair')return[...base,...(k==='bolt'?[]:[TOOL[os]]),PAIR[os],TEST('que l’appareil fonctionne'),LABEL(d,'appairé')];
+  if(path==='spare')return[...base,S('Vérifier qu’il est reconnu',lx?'Lance « solaar show » : le récepteur doit apparaître.':'Ouvre Options+ (ou le Gestionnaire de périphériques) : le récepteur doit apparaître sans erreur.',{code:lx?'solaar show':undefined}),
+   S('Pour un 2e PC (facultatif)','Si ta souris a un bouton Easy-Switch (1-2-3), branche ce récepteur sur l’autre PC, choisis le canal 2 sur la souris, et appaire-la sur ce canal. Un appui sur le bouton te fera passer d’un PC à l’autre.',{l:[lx?'arch':'other']}),LABEL(d,'firmware à jour')];
+  if(path==='sell')return[...base,...SELL(d)];
+  if(path==='give')return[...base,LABEL(d,'firmware à jour'),GIVE];
+  if(path==='proj')return[S('Savoir ce qu’on peut en faire','Sa puce Nordic nRF24 peut être reprogrammée pour devenir un lien radio 2,4 GHz (PC ↔ Arduino ou ESP32) ou un scanner d’encombrement des canaux. C’est un projet avancé : il faut un outil de flash, et le dongle ne servira plus de récepteur de souris.',{l:['wiki','arch']}),
+   S('Mettre de côté pour le projet','Range-le avec une étiquette « projet radio » ; la puce est la même sur tous les récepteurs Unifying, garde les autres pour le réemploi.')];
+ }
+ if(k==='lightspeed'){
+  if(path==='pair')return[REF,
+   lx?S('Installer Solaar','Solaar sait appairer certains appareils Lightspeed de même modèle.',{code:'sudo apt install solaar',l:['solaar']}):S('Installer G HUB','G HUB est le logiciel de la gamme G. Branche le récepteur et allume la souris : G HUB propose les mises à jour et l’appairage si le modèle le permet.',{l:['soft']}),
+   lx?S('Appairer','Lance la commande puis rallume la souris.',{code:'solaar pair'}):S('Appairer','Dans G HUB, ouvre la souris, puis les réglages : suis la proposition d’appairage ou de mise à jour. Si rien ne se passe, ce récepteur ne convient pas à cette souris.'),
+   TEST('que la souris fonctionne'),LABEL(d,'testé')];
+  if(path==='sell')return[REF,...SELL(d)];
+  if(path==='give')return[LABEL(d,'référence notée'),GIVE];
+  return[DEEE];
+ }
+ if(k==='gaming'){
+  if(path==='pair')return[REF,
+   S('Utiliser le logiciel de la marque',lx?'L’appairage passe presque toujours par le logiciel Windows de la marque. Fais-le une fois sur un PC Windows : ensuite le récepteur marche aussi sous Linux.':'Corsair : iCUE. Razer : Synapse. SteelSeries : GG. Ouvre-le avec le récepteur branché et l’appareil allumé : il propose l’appairage et les mises à jour quand les modèles sont compatibles. Sinon, ce récepteur ne convient pas.',{l:['corsair','razer','ssgg']}),
+   TEST('que l’appareil répond','mouvements et clics, ou son et micro pour un casque.'),LABEL(d,'testé')];
+  if(path==='sell')return[REF,...SELL(d)];
+  if(path==='give')return[LABEL(d,'référence notée'),GIVE];
+  return[DEEE];
+ }
+ if(k==='nano'||k==='generic'){
+  if(path==='keep')return[S('Les rebrancher ensemble','Branche le récepteur et allume la souris (piles neuves si besoin) : elle doit fonctionner tout de suite, sans logiciel, car ils sont appairés en usine.'),
+   S('Si ça ne marche pas','Essaie un autre port USB et d’autres piles. Certaines souris ont un bouton « Connect » à presser après avoir branché le récepteur.'),
+   S('Les garder ensemble','Range le récepteur dans le logement prévu sous la souris (souvent sous le capot des piles), ou scotche-les ensemble. Ils se gardent ou se donnent par paire.',{l:['geev','res']})];
+  if(path==='try'){
+   if(!lx)return[S('Une tentative possible seulement sous Linux','Logitech ne propose pas d’outil pour réappairer un nano-récepteur sous Windows ou Mac. Sous Linux, Solaar y arrive avec certains modèles. Sans Linux, passe à l’étape suivante.',{l:['solaar']}),DEEE];
+   return[S('Installer Solaar','',{code:'sudo apt install solaar',l:['solaar']}),S('Essayer d’appairer','Lance la commande puis allume la souris dans les 20 secondes. Si Solaar refuse, ce couple n’est pas compatible.',{code:'solaar pair'}),TEST('la souris'),LABEL(d,'appairé')];
+  }
+  return[DEEE];
+ }
+ if(k==='xbox'||k==='xbox360'){
+  const x1=k==='xbox';
+  const plug=os==='mac'?S('Mac : non pris en charge','macOS n’a pas de pilote pour ce récepteur. Branche-le sur un PC Windows ou Linux.'+(x1?' Les manettes Xbox récentes se relient aussi au Mac en Bluetooth, sans adaptateur.':''),{l:['xsup']})
+   :lx?(x1?S('Installer le pilote xone','Linux n’inclut pas ce pilote : xone l’ajoute. Suis l’installation décrite sur sa page, puis redémarre.',{l:['xone']})
+         :S('Brancher le récepteur','Le pilote xpad est inclus dans Linux : branche le récepteur, puis vérifie qu’il est vu.',{code:'lsusb | grep -i xbox'}))
+   :(x1?S('Brancher l’adaptateur','Windows 10 et 11 installent le pilote tout seuls. Il apparaît dans le Gestionnaire de périphériques, rubrique « Xbox Peripherals ».')
+       :S('Brancher et installer','Branche le récepteur. Si Windows ne le reconnaît pas seul : Gestionnaire de périphériques → clic droit sur le périphérique inconnu → Mettre à jour le pilote → Parcourir → Choisir parmi la liste → « Périphériques Xbox 360 » → « Récepteur sans fil Xbox 360 pour Windows ».'));
+  const pair=x1?S('Appairer la manette','Appuie sur le bouton de l’adaptateur : sa LED clignote. Allume la manette, puis maintiens son petit bouton d’appairage (sur la tranche, près du port USB) jusqu’à ce que le logo Xbox clignote vite. Il reste allumé quand c’est fait.')
+   :S('Appairer la manette','Appuie sur le bouton du récepteur (la LED clignote), puis sur le petit bouton rond en haut de la manette, entre les gâchettes. Les voyants tournent puis s’arrêtent sur un quart.');
+  if(path==='use')return os==='mac'?[plug]:[plug,pair,TEST('la manette','sticks, gâchettes et vibrations dans un jeu, ou avec un testeur de manette en ligne.'),LABEL(d,'testé')];
+  if(path==='sell')return[S('Tester avant la vente','Branche-le et appaire une manette une fois : l’acheteur voudra savoir qu’il fonctionne.'),...SELL(d)];
+  return[LABEL(d,'testé'),GIVE];
+ }
+ if(k==='bt'){
+  const inst=lx?S('Brancher et vérifier','Branche la clé puis vérifie qu’elle est reconnue :',{code:'bluetoothctl show',l:['btlist']})
+   :os==='mac'?S('Mac : souvent inutile','Les Mac ont presque tous le Bluetooth intégré et ne gèrent pas bien les clés USB. Cette clé sera plus utile sur un PC Windows, Linux ou un Raspberry Pi.')
+   :S('Brancher la clé','Branche-la : Windows installe le pilote tout seul en quelques secondes. Vérifie dans le Gestionnaire de périphériques qu’une catégorie « Bluetooth » apparaît, sans triangle jaune. Une clé « CSR » très bon marché qui ne marche pas sous Windows 11 est souvent un clone : elle marchera sous Linux.',{l:['lhw']});
+  const pair=lx?S('Associer un appareil','Ouvre les réglages Bluetooth de ton bureau (ou bluetoothctl), mets ton casque ou ta manette en appairage, et associe-le.',{code:'bluetoothctl\npower on\nscan on'}):S('Associer un appareil','Paramètres → Bluetooth et appareils → Ajouter un appareil → Bluetooth. Mets ton casque, ta manette ou ton enceinte en mode appairage et choisis-le dans la liste.');
+  if(path==='use')return[inst,pair,TEST('le son ou les commandes','lance un son ou un jeu, et vérifie qu’il n’y a pas de coupure à 2 ou 3 mètres.'),LABEL(d,'testée')];
+  if(path==='pi')return[S('Brancher sur le Raspberry Pi','Raspberry Pi OS reconnaît la plupart des clés Bluetooth : branche-la et vérifie.',{code:'bluetoothctl show',l:['rpi','btlist']}),pair];
+  return[inst,LABEL(d,'testée'),GIVE];
+ }
+ if(k==='wifi'){
+  const cd=d.cd?[S('Sortir du mode « CD pilote »',lx?'Cette clé se présente d’abord comme un lecteur CD contenant le pilote Windows. usb_modeswitch la bascule en clé WiFi : installe-le, puis débranche et rebranche. Elle prend alors un autre ID.':'Cette clé se présente d’abord comme un lecteur CD contenant le pilote. Ouvre ce lecteur et lance l’installation, ou télécharge le pilote du fabricant : ensuite elle apparaît comme clé WiFi, avec un autre ID.',{code:lx?'sudo apt install usb-modeswitch':undefined,l:['lhw']})]:[];
+  const chk=lx?S('Brancher et vérifier','Branche la clé, puis regarde si une interface wlan apparaît. Si rien n’apparaît, cherche son ID pour trouver le pilote.',{code:'iw dev\nlsusb',l:['chips','usbwifi','lhw']})
+   :S('Brancher et vérifier','Branche la clé. Dans le Gestionnaire de périphériques → Cartes réseau, elle doit apparaître sans triangle jaune. Sinon, cherche son ID (VID et PID) pour trouver le pilote du fabricant.',{l:['lhw','chips']});
+  if(path==='use')return[...cd,chk,S('Se connecter et tester','Connecte-toi à ton WiFi avec cette clé, puis fais un test de débit dans ton navigateur. Note le résultat sur l’étiquette.'),LABEL(d,'testée')];
+  if(path==='ap')return[...cd,S('Vérifier qu’elle sait faire point d’accès','Tous les chipsets ne savent pas être point d’accès. Cherche le sien dans le tableau (colonne « AP Mode »).',{l:['chips']}),
+   S('Suivre le tutoriel','Sur un Raspberry Pi avec Raspberry Pi OS, le tutoriel crée un point d’accès relié à ta box avec hostapd.',{l:['ap','rpi']}),TEST('le nouveau réseau','un téléphone doit s’y connecter et accéder à Internet.')];
+  if(path==='mon')return[...cd,S('Vérifier le mode moniteur',d.mon?'Bonne nouvelle : cette puce accepte le mode moniteur.':'Cherche ton chipset dans le tableau (colonne « Monitor Mode ») : tous ne le gèrent pas.',{l:['chips']}),
+   S('Passer en mode moniteur','Ça se fait sous Linux. Écoute seulement ton propre réseau : capter le trafic des autres est interdit.',{l:['mon']}),
+   S('Analyser avec Wireshark','Ouvre Wireshark sur l’interface en mode moniteur et observe les échanges de ta box et de tes appareils.',{l:['wsh']})];
+  return[...cd,chk,LABEL(d,'testée'),GIVE];
+ }
+ if(k==='sdr'){
+  const more=S('Aller plus loin','Avec une antenne adaptée : bande aviation (118 à 137 MHz, en AM), positions d’avions ADS-B sur 1090 MHz, images des satellites météo. L’antenne fournie avec la clé suffit pour la FM.',{l:['rtlsdr']});
+  const sw=S('Installer un logiciel SDR','SDR++ est gratuit. Choisis la source « RTL-SDR », lance la lecture, règle sur une radio FM (vers 100 MHz) en mode WFM : tu dois l’entendre.',{l:['sdrpp']});
+  if(path==='sdr'){
+   if(lx)return[S('Installer les outils','Empêche le pilote TNT de prendre la clé, puis teste-la.',{code:'sudo apt install rtl-sdr\necho "blacklist dvb_usb_rtl28xxu" | sudo tee /etc/modprobe.d/rtlsdr.conf\n# débrancher, rebrancher, puis :\nrtl_test',l:['rtlsdr']}),sw,more];
+   if(os==='mac')return[S('Pas de pilote à changer','Sur Mac, la clé est utilisable directement par les logiciels SDR.'),sw,more];
+   return[S('Installer le pilote WinUSB avec Zadig','Branche la clé. Lance Zadig, menu Options → List All Devices, choisis « Bulk-In, Interface (Interface 0) », pilote WinUSB, puis Replace Driver. Elle ne servira plus de tuner TNT sous Windows, c’est voulu.',{l:['zadig']}),sw,more];
+  }
+  if(path==='give')return[LABEL(d,'clé TNT / SDR'),GIVE];
+  return[DEEE];
+ }
+ if(k==='eth'){
+  const chk=S('Brancher et vérifier',lx?'Branche-le avec un câble réseau : une nouvelle interface apparaît.':os==='mac'?'Branche-le avec un câble réseau : il apparaît dans Réglages Système → Réseau. Certains modèles ASIX demandent le pilote du fabricant sur les anciens macOS.':'Branche-le avec un câble réseau : Windows installe le pilote seul (via Windows Update si besoin). L’icône réseau passe en filaire.',{code:lx?'ip link':undefined,l:['lhw']});
+  if(path==='use')return[chk,S('Mesurer le débit','Fais un test de débit dans le navigateur. Un modèle Gigabit branché en USB 3 dépasse 900 Mb/s ; un modèle 100 Mb/s plafonne vers 95 Mb/s. Note-le sur l’étiquette.'),LABEL(d,'testé')];
+  return[chk,LABEL(d,'testé'),GIVE];
+ }
+ if(k==='audio'){
+  const chk=S('Brancher et choisir la sortie',lx?'Branche-la : elle apparaît comme « USB Audio Device ». Choisis-la dans les réglages son, ou vérifie en terminal.':os==='mac'?'Branche-la, puis Réglages Système → Son : choisis « USB Audio Device » en sortie et en entrée.':'Branche-la, clique sur l’icône du haut-parleur et choisis « Haut-parleurs (USB Audio Device) ». Pour le micro : Paramètres → Système → Son → Entrée.',{code:lx?'aplay -l\narecord -l':undefined});
+  if(path==='use')return[chk,TEST('le son et le micro','écoute une vidéo, puis enregistre quelques secondes avec l’enregistreur vocal.'),LABEL(d,'testée')];
+  if(path==='pi')return[S('Brancher sur le Raspberry Pi','Raspberry Pi OS la reconnaît seule. Vérifie, enregistre cinq secondes et réécoute :',{code:'arecord -l\narecord -D plughw:1,0 -d 5 essai.wav\naplay essai.wav',l:['rpi']})];
+  return[chk,LABEL(d,'testée'),GIVE];
+ }
+ if(k==='intel')return[S('Rien à faire','Ce module est intégré à ton PC. Débranche tes dongles un par un pour trouver les vrais.')];
+ return[S('Identifier le modèle',/^[0-9a-f]{4}:[0-9a-f]{4}$/.test(d.id)?`Clique sur un des boutons : chacun ouvre directement la recherche de l’ID ${d.id}. linux-hardware.org montre le nom du modèle, son type et le pilote Linux ; OEMDrivers donne la fiche Windows et ses pilotes ; la recherche web trouve les forums et les fiches produit.`:'Branche le dongle et récupère son ID avec la commande PowerShell (onglet « Tous d’un coup ») : l’appli pourra alors chercher pour toi.',{ids:1}),
+  S('Conclure','C’est une clé WiFi, Bluetooth, Ethernet ou une carte son ? Elle est universelle : garde-la ou donne-la. Un récepteur de souris sans marque ? Il est lié à sa souris : recycle-le s’il est seul.',{l:['ademe']})];
+}
+
+/* ---------- état ---------- */
+let found=[],cur=-1,state={},os='win';
+try{os=localStorage.getItem('dongles-os')||'win'}catch(e){}
+const save=()=>{try{localStorage.setItem('dongles-os',os)}catch(e){}};
+
+function classify(id,hint){
+ const [v]=id.split(':');
+ if(DB[id]){const f=DB[id][2]||'';return{id,name:DB[id][0],kind:DB[id][1],mon:f.includes('m'),cd:f.includes('c')}}
+ if(VENDORS[v])return{id,name:VENDORS[v][0]+(hint?' — '+hint:''),kind:VENDORS[v][1]};
+ return{id,name:hint||'Périphérique inconnu',kind:'unknown'};
+}
+function parse(txt){
+ const out=new Map();
+ /* sortie Mac (system_profiler) : « Product ID: 0x…» puis « Vendor ID: 0x… (Nom) » */
+ const mac=/Product ID:\s*0x([0-9a-f]{4})[\s\S]*?Vendor ID:\s*0x([0-9a-f]{4})\s*(?:\(([^)]*)\))?/gi;let mm;
+ while((mm=mac.exec(txt))){const id=(mm[2]+':'+mm[1]).toLowerCase();if(!SKIP.has(id.slice(0,4))&&!out.has(id))out.set(id,classify(id,mm[3]||''))}
+ if(out.size)return[...out.values()];
+ for(const line of txt.split(/\r?\n/)){
+  let m=line.match(/\b([0-9a-f]{4}):([0-9a-f]{4})\b(.*)$/i), id, hint='';
+  if(m){id=(m[1]+':'+m[2]).toLowerCase();hint=m[3].trim()}
+  else{m=line.match(/VID_([0-9a-f]{4}).{0,3}PID_([0-9a-f]{4})/i);if(m)id=(m[1]+':'+m[2]).toLowerCase()}
+  if(id&&!SKIP.has(id.slice(0,4))&&!out.has(id))out.set(id,classify(id,hint));
+ }
+ return[...out.values()];
+}
+function start(list,note){
+ found=list.map(d=>({...d}));state={};
+ $('#msg').textContent=note||(list.length?`${list.length} dongle(s) reconnu(s). Passe à l’étape 2 ci-dessous.`:'Aucun identifiant trouvé : vérifie le texte collé.');
+ $('#wizard').hidden=!list.length;
+ if(list.length){select(0);$('#wizard').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})}
+}
+function renderList(){
+ $('#list').innerHTML=found.map((d,i)=>{const s=state[i]||{};const k=KINDS[d.kind];
+  return`<button data-sel="${i}" aria-current="${i===cur}">${icon(d.kind)}<b>${esc(d.name)}</b><small>${esc(d.id)}</small><small class="${s.done?'st-done':k.cls}">${s.done?'✓ Terminé : '+esc(s.dest):esc(k.label)}</small></button>`}).join('');
+}
+function select(i){cur=i;if(!state[i])state[i]={screen:'choice'};renderList();render()}
+const osBar=()=>`<div class="os">Ton ordinateur :${[['win','Windows'],['mac','Mac'],['linux','Linux']].map(([v,t])=>`<button data-os="${v}" aria-pressed="${os===v}">${t}</button>`).join('')}</div>`;
+const idLinks=d=>{const m=/^([0-9a-f]{4}):([0-9a-f]{4})$/.exec(d.id);if(!m)return'';const [,v,p]=m;
+ const a=[[`Chercher ${v}:${p} sur linux-hardware.org`,`https://linux-hardware.org/?id=usb%3A${v}-${p}`],[`Fiche et pilotes Windows (OEMDrivers)`,`https://oemdrivers.com/devid/usb-vid_${v}-pid_${p}`],[`Recherche web « ${v}:${p} »`,`https://duckduckgo.com/?q=${encodeURIComponent('"'+v+':'+p+'" usb')}`]];
+ return`<div class="lk">${a.map(([t,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('')}</div>`};
+const links=l=>l&&l.length?`<div class="lk">${l.map(k=>`<a href="${esc(L[k][1])}" target="_blank" rel="noopener">${esc(L[k][0])}</a>`).join('')}</div>`:'';
+function render(){
+ const d=found[cur],k=KINDS[d.kind],s=state[cur];
+ const head=`<div class="top"><span class="badge ${k.cls}">${esc(k.label)}</span>${osBar()}</div><h3>${esc(d.name)}</h3><div class="id">${esc(d.id)}</div>`;
+ if(s.screen==='choice'){
+  $('#screen').innerHTML=`${head}<p style="margin:10px 0 0">${esc(k.sum)}</p>
+  <div class="note"><b>En faire une clé WiFi ou Bluetooth ?</b> ${esc(k.conv)}</div>
+  ${!DB[d.id]&&d.kind!=='unknown'&&idLinks(d)?`<div class="note"><b>Modèle exact inconnu :</b> classé d’après son fabricant. Pour vérifier :${idLinks(d)}</div>`:''}
+  <div class="q">${esc(k.q)}</div>
+  <div class="choices">${k.opts.map(o=>`<button data-path="${o[0]}">${o[4]?'<span class="rec">Conseillé</span>':''}<b>${esc(o[1])}</b><span>${esc(o[2])}</span><i class="tape">${esc(o[3])}</i></button>`).join('')}</div>`;
+  return;
+ }
+ const st=steps(d,s.path,os),n=st.length;
+ if(s.screen==='done'){
+  const nxt=found.findIndex((x,i)=>i!==cur&&!(state[i]&&state[i].done));
+  $('#screen').innerHTML=`${head}<div style="margin-top:18px"><div class="done">✓</div><h3 style="margin-top:8px">Terminé !</h3>
+  <p>Destination de ce dongle : <span class="tape">${esc(s.dest)}</span></p></div>
+  <div class="nav"><button data-back="1">← Revoir les étapes</button>${nxt>=0?`<button class="pri" data-sel="${nxt}">Dongle suivant : ${esc(found[nxt].name)} →</button>`:`<button class="pri" data-again="1">Analyser d’autres dongles</button>`}</div>`;
+  return;
+ }
+ const i=Math.min(s.step,n-1),x=st[i],opt=k.opts.find(o=>o[0]===s.path);
+ $('#screen').innerHTML=`${head}
+ <p class="hint" style="margin:14px 0 0">${esc(opt[1])} · étape ${i+1} sur ${n}</p><div class="bar"><i style="width:${(i+1)/n*100}%"></i></div>
+ <div class="step"><h3>${esc(x.t)}</h3>${x.p?`<p>${esc(x.p)}</p>`:''}
+ ${x.code?`<pre>${esc(x.code)}</pre><button data-copy="code">Copier les commandes</button>`:''}
+ ${x.tpl?`<pre class="tpl">${esc(x.tpl)}</pre><button data-copy="tpl">Copier le texte de l’annonce</button>`:''}
+ <span class="hint" id="cpy" role="status"></span>
+ ${x.ids?idLinks(d):''}${links(x.l)}</div>
+ <div class="nav"><button data-prev="1">← ${i===0?'Changer de choix':'Étape précédente'}</button><button class="pri" data-next="1">${i===n-1?'C’est fait : terminer ✓':'C’est fait : étape suivante →'}</button></div>`;
+}
+function finish(){
+ const d=found[cur],s=state[cur],o=KINDS[d.kind].opts.find(o=>o[0]===s.path);
+ s.dest=o[3];s.done=true;s.screen='done';
+ renderList();render();
+}
+$('#screen').addEventListener('click',async e=>{
+ const b=e.target.closest('button');if(!b)return;const s=state[cur];
+ if(b.dataset.os){os=b.dataset.os;save();render();return}
+ if(b.dataset.path){s.path=b.dataset.path;s.step=0;s.screen='step';render()}
+ else if(b.dataset.next){const n=steps(found[cur],s.path,os).length;if(s.step>=n-1)finish();else{s.step++;render()}}
+ else if(b.dataset.prev){if(s.step>0)s.step--;else s.screen='choice';render()}
+ else if(b.dataset.back){s.screen='step';s.step=0;render()}
+ else if(b.dataset.sel){select(+b.dataset.sel)}
+ else if(b.dataset.again){$('#src').value='';$('#src').focus();window.scrollTo({top:0})}
+ else if(b.dataset.copy){const st=steps(found[cur],s.path,os),x=st[Math.min(s.step,st.length-1)];
+  try{await navigator.clipboard.writeText(x[b.dataset.copy]);$('#cpy').textContent=' Copié.'}catch(err){$('#cpy').textContent=' Copie refusée : sélectionne le texte à la main.'}}
+ if(!b.dataset.copy&&!b.dataset.os)$('#screen').scrollIntoView({block:'nearest'});
+});
+$('#list').addEventListener('click',e=>{const b=e.target.closest('[data-sel]');if(b)select(+b.dataset.sel)});
+
+/* ---------- détection ---------- */
+$('#known').textContent=`${Object.keys(DB).length} modèles reconnus précisément, et ${Object.keys(VENDORS).length} fabricants.`;
+$('#eyes').innerHTML=EYES.map((e,i)=>`<button data-eye="${i}"><b>${esc(e[1])}</b><span>${esc(e[2])}</span></button>`).join('');
+const tabs=['ps','paste','eye','hid'];
+tabs.forEach(t=>$('#t-'+t).addEventListener('click',()=>{tabs.forEach(u=>{$('#t-'+u).setAttribute('aria-pressed',u===t);$('#p-'+u).hidden=u!==t});$('#pastebox').hidden=!(t==='ps'||t==='paste')}));
+$('#pscopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#pscmd').textContent);$('#psmsg').textContent='Copiée. Colle-la dans le terminal.'}catch(e){$('#psmsg').textContent='Copie refusée : sélectionne la commande à la main.'}});
+$('#go').addEventListener('click',()=>start(parse($('#src').value)));
+$('#demo').addEventListener('click',()=>{$('#src').value='USB\\VID_046D&PID_C52B&REV_1203\nBus 001 Device 006: ID 0a12:0001 Cambridge Silicon Radio, Ltd Bluetooth Dongle (HCI mode)\nBus 001 Device 007: ID 0cf3:9271 Qualcomm Atheros Communications AR9271 802.11n\nBus 001 Device 008: ID 0bda:2838 Realtek Semiconductor Corp. RTL2838 DVB-T\nUSB\\VID_045E&PID_02FE&REV_0100\nUSB\\VID_1EA7&PID_0064&REV_0200';start(parse($('#src').value))});
+$('#eyes').addEventListener('click',e=>{const b=e.target.closest('[data-eye]');if(!b)return;const [id,name]=EYES[b.dataset.eye];
+ const d=id.startsWith('x:')?{id:'identifié à l’œil',name,kind:id.slice(2)}:{...classify(id),id:'identifié à l’œil'};start([d],'Identifié à l’œil : vérifie l’ID dès que possible. Passe à l’étape 2 ci-dessous.')});
+$('#hid').addEventListener('click',async()=>{
+ if(!('hid' in navigator)){$('#msg').textContent='Ce navigateur ne gère pas la détection directe : utilise Chrome ou Edge sur ordinateur, ou « Coller l’ID ».';return}
+ try{const devs=await navigator.hid.requestDevice({filters:[]});if(!devs.length){$('#msg').textContent='Aucun périphérique choisi.';return}
+  const m=new Map();for(const d of devs){const id=d.vendorId.toString(16).padStart(4,'0')+':'+d.productId.toString(16).padStart(4,'0');if(!m.has(id))m.set(id,classify(id,d.productName))}
+  start([...m.values()])}
+ catch(e){$('#msg').textContent='Détection bloquée dans ce cadre : ouvre la page dans son propre onglet, ou utilise « Coller l’ID ».'}
+});
+}
+</script>
+</body>
+</html>
