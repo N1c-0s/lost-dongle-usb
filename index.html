@@ -451,6 +451,12 @@ let found=[],cur=-1,state={},os='win';
 try{os=localStorage.getItem('dongles-os')||'win'}catch(e){}
 const save=()=>{try{localStorage.setItem('dongles-os',os)}catch(e){}};
 
+/* ---------- base USB ID Repository (usb-ids.txt, chargée à côté de la page) ---------- */
+const IDS=new Map();let idsVer='',idsDev=0;
+const IDS_READY=(async()=>{try{const r=await fetch('usb-ids.txt');if(!r.ok)throw 0;const t=await r.text();let cur=null;
+ for(const l of t.split('\n')){if(l[0]==='#'){if(l.startsWith('# Version:'))idsVer=l.slice(10).trim();continue}
+  if(l[0]==='\t'){if(cur){cur.d.set(l.slice(1,5),l.slice(7));idsDev++}}else if(l.length>6){cur={n:l.slice(6),d:new Map()};IDS.set(l.slice(0,4),cur)}}}catch(e){}})();
+const shortVendor=n=>String(n).replace(/[,.]?\s+(Inc|Corp|Corporation|Co|Ltd|Limited|GmbH|AG|SA|S\.A|ASA|ApS|LLC|Technology|Technologies|Electronics|International|Semiconductor|Computer)\b\.?/gi,'').replace(/[,.\s]+$/,'').trim()||n;
 /* reconnaissance par le nom et la catégorie Windows (Class) quand l'ID n'est pas dans la base */
 const GENERICNAME=/^(usb (input|composite) device|composite usb device|p[ée]riph[ée]rique (d[’']entr[ée]e usb|usb composite|clavier hid|conforme hid|syst[èe]me hid)|souris hid|hid[- ]compliant.*|hid keyboard device|usb device|usb receiver|unknown device|p[ée]riph[ée]rique (usb )?inconnu|mouse|keyboard|hidclass|usb|net|media|bluetooth)$/i;
 const RULES=[
@@ -472,19 +478,24 @@ function bestName(hints){
  return clean.sort((a,b)=>b.length-a.length)[0]||'';
 }
 function classify(id,hint){
- const [v]=id.split(':'),hints=[].concat(hint||[]).filter(Boolean),text=hints.join(' '),nm=bestName(hints);
- if(DB[id]){const f=DB[id][2]||'';return{id,name:DB[id][0],kind:DB[id][1],mon:f.includes('m'),cd:f.includes('c')}}
+ const [v,p]=id.split(':'),iv=IDS.get(v),vendor=iv?iv.n:'',pn=iv&&iv.d.get(p)||'';
+ const hints=[].concat(hint||[]).filter(Boolean);
+ /* ce que dit l'appareil branché prime sur la base : on n'utilise le nom de la base que s'il ne le contredit pas */
+ const gh=guessKind(hints.join('  ')),gp=pn?guessKind(pn):null,usePn=pn&&!GENERICNAME.test(pn)&&(!gh||!gp||gh===gp);
+ const text=usePn?[...hints,pn].join('  '):hints.join('  '),nm=bestName(hints)||(usePn?pn:'');
+ if(DB[id]){const f=DB[id][2]||'';return{id,name:DB[id][0],kind:DB[id][1],mon:f.includes('m'),cd:f.includes('c'),vendor}}
  const g=guessKind(text);
  if(g==='hub')return null;
  if(VENDORS[v]){
   const vk=VENDORS[v][1];
   /* le fabricant donne le type, sauf si le nom dit clairement autre chose (webcam Logitech, casque, clé WiFi Realtek…) */
   const k=g&&(vk==='unknown'||(g!=='generic'&&g!==vk&&!(vk==='gaming'&&(g==='audio'||g==='generic'))))?g:vk;
-  const vn=VENDORS[v][0].replace(/ \(.*\)$/,''),first=vn.split(' ').pop().toLowerCase();
-  return{id,name:nm?(nm.toLowerCase().includes(first)?nm:`${vn} — ${nm}`):VENDORS[v][0],kind:k,how:k===vk?'fabricant':'nom'};
+  const vn=k!==vk&&vendor?shortVendor(vendor):VENDORS[v][0].replace(/ \(.*\)$/,''),first=vn.split(' ').pop().toLowerCase();
+  return{id,name:nm?(nm.toLowerCase().includes(first)?nm:`${vn} — ${nm}`):VENDORS[v][0],kind:k,how:k===vk?'fabricant':'nom',vendor};
  }
- if(g)return{id,name:nm||NAMES[g],kind:g,how:'nom'};
- return{id,name:nm||'Périphérique inconnu',kind:'unknown'};
+ const sv=vendor?shortVendor(vendor):'',label=nm?(sv&&!nm.toLowerCase().includes(sv.split(' ')[0].toLowerCase())?`${sv} — ${nm}`:nm):(sv?`${sv} (modèle inconnu)`:'');
+ if(g)return{id,name:label||NAMES[g],kind:g,how:'nom',vendor};
+ return{id,name:label||'Périphérique inconnu',kind:'unknown',vendor};
 }
 const NAMES={generic:'Récepteur sans fil (souris ou clavier)',bt:'Clé Bluetooth',wifi:'Clé WiFi',eth:'Adaptateur Ethernet',audio:'Carte son ou casque USB',sdr:'Clé TNT',xbox:'Adaptateur Xbox',xbox360:'Récepteur Xbox 360',notdongle:'Appareil intégré ou autre périphérique'};
 const RANK=k=>k==='notdongle'||k==='intel'?2:k==='unknown'?1:0;
@@ -521,7 +532,7 @@ const idLinks=d=>{const m=/^([0-9a-f]{4}):([0-9a-f]{4})$/.exec(d.id);if(!m)retur
 const links=l=>l&&l.length?`<div class="lk">${l.map(k=>`<a href="${esc(L[k][1])}" target="_blank" rel="noopener">${esc(L[k][0])}</a>`).join('')}</div>`:'';
 function render(){
  const d=found[cur],k=KINDS[d.kind],s=state[cur];
- const head=`<div class="top"><span class="badge ${k.cls}">${esc(k.label)}</span>${osBar()}</div><h3>${esc(d.name)}</h3><div class="id">${esc(d.id)}</div>`;
+ const head=`<div class="top"><span class="badge ${k.cls}">${esc(k.label)}</span>${osBar()}</div><h3>${esc(d.name)}</h3><div class="id">${esc(d.id)}${d.vendor?` · fabricant : ${esc(d.vendor)}`:''}</div>`;
  if(s.screen==='choice'){
   $('#screen').innerHTML=`${head}<p style="margin:10px 0 0">${esc(k.sum)}</p>
   <div class="note"><b>En faire une clé WiFi ou Bluetooth ?</b> ${esc(k.conv)}</div>
@@ -570,13 +581,14 @@ $('#screen').addEventListener('click',async e=>{
 $('#list').addEventListener('click',e=>{const b=e.target.closest('[data-sel]');if(b)select(+b.dataset.sel)});
 
 /* ---------- détection ---------- */
-$('#known').textContent=`${Object.keys(DB).length} modèles reconnus précisément, et ${Object.keys(VENDORS).length} fabricants.`;
+$('#known').textContent=`${Object.keys(DB).length} modèles avec parcours détaillé. Chargement de la base USB ID Repository…`;
+IDS_READY.then(()=>{$('#known').textContent=IDS.size?`${Object.keys(DB).length} modèles avec parcours détaillé, plus la base USB ID Repository : ${IDS.size.toLocaleString('fr-FR')} fabricants et ${idsDev.toLocaleString('fr-FR')} appareils (version ${idsVer}).`:`${Object.keys(DB).length} modèles reconnus précisément et ${Object.keys(VENDORS).length} fabricants (base USB ID Repository indisponible ici).`});
 $('#eyes').innerHTML=EYES.map((e,i)=>`<button data-eye="${i}"><b>${esc(e[1])}</b><span>${esc(e[2])}</span></button>`).join('');
 const tabs=['ps','paste','eye','hid'];
 tabs.forEach(t=>$('#t-'+t).addEventListener('click',()=>{tabs.forEach(u=>{$('#t-'+u).setAttribute('aria-pressed',u===t);$('#p-'+u).hidden=u!==t});$('#pastebox').hidden=!(t==='ps'||t==='paste')}));
 $('#pscopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#pscmd').textContent);$('#psmsg').textContent='Copiée. Colle-la dans le terminal.'}catch(e){$('#psmsg').textContent='Copie refusée : sélectionne la commande à la main.'}});
-$('#go').addEventListener('click',()=>start(parse($('#src').value)));
-$('#demo').addEventListener('click',()=>{$('#src').value='USB\\VID_046D&PID_C52B&REV_1203\nBus 001 Device 006: ID 0a12:0001 Cambridge Silicon Radio, Ltd Bluetooth Dongle (HCI mode)\nBus 001 Device 007: ID 0cf3:9271 Qualcomm Atheros Communications AR9271 802.11n\nBus 001 Device 008: ID 0bda:2838 Realtek Semiconductor Corp. RTL2838 DVB-T\nUSB\\VID_045E&PID_02FE&REV_0100\nUSB\\VID_1EA7&PID_0064&REV_0200';start(parse($('#src').value))});
+$('#go').addEventListener('click',async()=>{await IDS_READY;start(parse($('#src').value))});
+$('#demo').addEventListener('click',async()=>{await IDS_READY;$('#src').value='USB\\VID_046D&PID_C52B&REV_1203\nBus 001 Device 006: ID 0a12:0001 Cambridge Silicon Radio, Ltd Bluetooth Dongle (HCI mode)\nBus 001 Device 007: ID 0cf3:9271 Qualcomm Atheros Communications AR9271 802.11n\nBus 001 Device 008: ID 0bda:2838 Realtek Semiconductor Corp. RTL2838 DVB-T\nUSB\\VID_045E&PID_02FE&REV_0100\nUSB\\VID_1EA7&PID_0064&REV_0200';start(parse($('#src').value))});
 $('#eyes').addEventListener('click',e=>{const b=e.target.closest('[data-eye]');if(!b)return;const [id,name]=EYES[b.dataset.eye];
  const d=id.startsWith('x:')?{id:'identifié à l’œil',name,kind:id.slice(2)}:{...classify(id),id:'identifié à l’œil'};start([d],'Identifié à l’œil : vérifie l’ID dès que possible. Passe à l’étape 2 ci-dessous.')});
 /* ---------- détection directe (WebHID) ---------- */
@@ -601,19 +613,19 @@ function addFound(list,note){
 }
 async function hidKnown(silent){
  if(!hidOK||!hidAllowed)return;
- try{const devs=await navigator.hid.getDevices();if(devs.length)addFound(devs.map(hidToDongle),silent?`${devs.length} récepteur(s) déjà autorisé(s) et branché(s), ajouté(s) automatiquement.`:undefined)}catch(e){}
+ try{await IDS_READY;const devs=await navigator.hid.getDevices();if(devs.length)addFound(devs.map(hidToDongle),silent?`${devs.length} récepteur(s) déjà autorisé(s) et branché(s), ajouté(s) automatiquement.`:undefined)}catch(e){}
 }
 $('#hid').addEventListener('click',async()=>{
  if(!hidOK){$('#msg').textContent='Ce navigateur ne gère pas la détection directe : utilise Edge ou Chrome sur ordinateur, ou la commande PowerShell.';return}
  if(!hidAllowed){$('#msg').textContent='Détection bloquée dans cet aperçu : ouvre n1c-0s.github.io/lost-dongle-usb dans son propre onglet.';return}
  try{const devs=await navigator.hid.requestDevice({filters:[]});
   if(!devs.length){$('#msg').textContent='Aucun périphérique choisi.';return}
-  addFound(devs.map(hidToDongle))}
+  await IDS_READY;addFound(devs.map(hidToDongle))}
  catch(e){$('#msg').textContent=e&&e.name==='SecurityError'?'Détection bloquée dans ce cadre : ouvre n1c-0s.github.io/lost-dongle-usb dans son propre onglet.':'Aucun périphérique choisi.'}
 });
 $('#hidclear').addEventListener('click',()=>{found=[];state={};$('#wizard').hidden=true;$('#msg').textContent='Liste vidée.'});
 if(hidOK&&hidAllowed){
- navigator.hid.addEventListener('connect',e=>{const d=hidToDongle(e.device);if(d)addFound([d],`Récepteur branché et reconnu : ${d.name}.`)});
+ navigator.hid.addEventListener('connect',async e=>{await IDS_READY;const d=hidToDongle(e.device);if(d)addFound([d],`Récepteur branché et reconnu : ${d.name}.`)});
 }
 $('#t-hid').addEventListener('click',()=>hidKnown(true));
 

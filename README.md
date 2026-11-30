@@ -21,4 +21,12 @@ Récepteurs Logitech (Unifying, Bolt, Lightspeed, Nano), Microsoft, Nacon, Xbox,
 
 ## Technique
 
-Une seule page statique, `index.html`, sans dépendance ni serveur : tout est analysé dans le navigateur.
+Une page statique, `index.html`, sans dépendance ni serveur : tout est analysé dans le navigateur.
+
+`usb-ids.txt` est un extrait (fabricants et appareils) du fichier `usb.ids` du [USB ID Repository](http://www.linux-usb.org/usb-ids.html), la base utilisée par `lsusb`. La page le charge au démarrage pour nommer n'importe quel VID:PID connu. Les informations envoyées par l'appareil branché (nom, catégorie Windows, type souris/clavier) priment sur la base en cas de désaccord.
+
+Mettre la base à jour :
+
+```sh
+curl -sL http://www.linux-usb.org/usb.ids | awk '/^# List of known device classes/{exit} /^# (Version|Date)/ || /^[0-9a-f]{4}  / || /^\t[0-9a-f]{4}  /' > usb-ids.txt
+```
