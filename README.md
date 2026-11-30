@@ -2,7 +2,7 @@
 
 Assistant web pour trier un tiroir de dongles USB : il reconnaît chaque dongle à partir de son identifiant (VID:PID), puis guide pas à pas vers sa seconde vie (réappairer, garder, revendre, donner, projet, recyclage DEEE).
 
-**En ligne :** https://tri-dongles-usb.netlify.app
+**En ligne :** https://n1c-0s.github.io/lost-dongle-usb/ (GitHub Pages) · https://tri-dongles-usb.netlify.app (Netlify)
 
 ## Reconnaître ses dongles
 
