@@ -8,7 +8,7 @@ Assistant web pour trier un tiroir de dongles USB : il reconnaît chaque dongle 
 
 - **Windows (tous d'un coup)** : dans le Terminal, lancer
   ```powershell
-  Get-PnpDevice -PresentOnly | ? InstanceId -like 'USB\VID_*' | % InstanceId | Set-Clipboard
+  Get-PnpDevice -PresentOnly | ? InstanceId -like 'USB\VID_*' | % { "$($_.InstanceId)  $($_.Class)  $($_.FriendlyName)" } | Set-Clipboard
   ```
   puis coller le résultat dans la page.
 - **Mac** : `system_profiler SPUSBDataType | pbcopy`
@@ -17,7 +17,7 @@ Assistant web pour trier un tiroir de dongles USB : il reconnaît chaque dongle 
 
 ## Ce qui est reconnu
 
-Récepteurs Logitech (Unifying, Bolt, Lightspeed, Nano), Microsoft, Xbox, gaming (Corsair, Razer, SteelSeries), clés Bluetooth, clés WiFi, clés TNT RTL-SDR, adaptateurs Ethernet, cartes son USB. Un ID absent de la base est classé d'après son fabricant, avec des liens de recherche directe (linux-hardware.org, OEMDrivers, web).
+Récepteurs Logitech (Unifying, Bolt, Lightspeed, Nano), Microsoft, Xbox, gaming (Corsair, Razer, SteelSeries), clés Bluetooth, clés WiFi, clés TNT RTL-SDR, adaptateurs Ethernet, cartes son USB. Un ID absent de la base est classé d'après son nom et sa catégorie (ex. « GM180 Wireless Mouse » → récepteur de souris), sinon d'après son fabricant ; webcams, lecteurs d'empreintes et hubs sont écartés. Liens de recherche directe (linux-hardware.org, OEMDrivers, web).
 
 ## Technique
 

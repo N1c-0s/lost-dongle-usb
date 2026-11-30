@@ -120,11 +120,12 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:
       <li>Copie la commande, colle-la dans le terminal (clic droit ou Ctrl+V), puis Entrée. <b>Rien ne s'affiche, c'est normal</b> : la liste est dans le presse-papiers.</li>
       <li>Reviens ici, colle dans la zone ci-dessous, puis Analyser.</li>
     </ol>
-    <pre id="pscmd">Get-PnpDevice -PresentOnly | ? InstanceId -like 'USB\VID_*' | % InstanceId | Set-Clipboard</pre>
+    <pre id="pscmd">Get-PnpDevice -PresentOnly | ? InstanceId -like 'USB\VID_*' | % { "$($_.InstanceId)  $($_.Class)  $($_.FriendlyName)" } | Set-Clipboard</pre>
     <div class="row" style="margin-top:0"><button id="pscopy">Copier la commande</button><span class="hint" id="psmsg" role="status"></span></div>
     <details class="why"><summary>Que fait cette commande ?</summary>
-      <p><code>Get-PnpDevice -PresentOnly</code> demande à Windows la liste des périphériques branchés en ce moment, comme le Gestionnaire de périphériques. <code>? InstanceId -like 'USB\VID_*'</code> ne garde que ceux branchés en USB. <code>% InstanceId</code> extrait leur identifiant (fabricant VID et modèle PID). <code>Set-Clipboard</code> copie le tout.</p>
-      <p>Elle ne fait que lire : rien n'est modifié, installé ni envoyé sur Internet, et l'analyse se fait dans cette page. La liste contient aussi ce qui est intégré au PC en USB (webcam, lecteur d'empreintes, Bluetooth interne) : ces lignes ressortent en « À identifier » ou « Interne ». Astuce : lance-la une fois sans dongle pour repérer ces intrus.</p>
+      <p><code>Get-PnpDevice -PresentOnly</code> demande à Windows la liste des périphériques branchés en ce moment, comme le Gestionnaire de périphériques. <code>? InstanceId -like 'USB\VID_*'</code> ne garde que ceux branchés en USB. <code>% { … }</code> écrit pour chacun son identifiant (fabricant VID et modèle PID), sa catégorie Windows (Mouse, Net, Bluetooth, Camera…) et son nom. <code>Set-Clipboard</code> copie le tout.</p>
+      <p>Le nom et la catégorie permettent de reconnaître un dongle même quand son ID n'est pas dans la base : un « GM180 Wireless Mouse » est classé comme récepteur de souris, un « Wireless LAN 802.11ac » comme clé WiFi.</p>
+      <p>Elle ne fait que lire : rien n'est modifié, installé ni envoyé sur Internet, et l'analyse se fait dans cette page. La liste contient aussi ce qui est intégré au PC en USB (webcam, lecteur d'empreintes, Bluetooth interne) : l'appli les reconnaît à leur nom (webcam, empreintes, lecteur de cartes…), les classe « Pas un dongle » et les place en fin de liste. Les hubs USB sont ignorés.</p>
       <p><b>Mac :</b> <code>system_profiler SPUSBDataType | pbcopy</code> dans le Terminal. <b>Linux :</b> <code>lsusb</code>. Les deux sorties se collent telles quelles.</p>
     </details>
   </div>
@@ -240,6 +241,7 @@ const KINDS={
  audio:{label:'Universelle',cls:'k-ok',sum:'Carte son USB : prises casque et micro sur n’importe quel ordinateur.',conv:'Non : c’est une carte son.',
   q:'Que veux-tu en faire ?',
   opts:[['use','La garder : micro-casque, son de secours','Utile quand la prise jack grésille.','Garder',1],['pi','Ajouter le son à un Raspberry Pi','Le Pi n’a pas d’entrée micro.','Projet'],GIVEO]},
+ notdongle:{label:'Pas un dongle',cls:'k-warn',sum:'D’après son nom, c’est un appareil intégré au PC ou un autre périphérique (webcam, lecteur d’empreintes, lecteur de cartes, stockage…), pas un dongle.',conv:'—',q:'Ce n’est probablement pas l’un de tes dongles.',opts:[['skip','D’accord, passer au suivant','Rien à faire pour celui-ci.','À trier',1]]},
  intel:{label:'Interne',cls:'k-warn',sum:'Module Intel : c’est en général le Bluetooth intégré de ton PC, pas un dongle.',conv:'—',q:'Ce n’est probablement pas l’un de tes dongles.',opts:[['skip','D’accord, passer au suivant','Rien à faire pour celui-ci.','À trier',1]]},
  unknown:{label:'À identifier',cls:'k-warn',sum:'Cet identifiant n’est pas dans la base de l’appli.',conv:'Dépend du modèle.',q:'On commence par l’identifier ?',opts:[['ident','Oui, m’aider à l’identifier','Trouver le modèle à partir de son ID.','À trier',1]]}
 };
@@ -419,6 +421,7 @@ function steps(d,path,os){
   if(path==='pi')return[S('Brancher sur le Raspberry Pi','Raspberry Pi OS la reconnaît seule. Vérifie, enregistre cinq secondes et réécoute :',{code:'arecord -l\narecord -D plughw:1,0 -d 5 essai.wav\naplay essai.wav',l:['rpi']})];
   return[chk,LABEL(d,'testée'),GIVE];
  }
+ if(k==='notdongle')return[S('Rien à faire','Il ne s’agit pas d’un dongle. Si tu as un doute, débranche tes dongles un par un et relance la commande : ce qui reste est intégré au PC.')];
  if(k==='intel')return[S('Rien à faire','Ce module est intégré à ton PC. Débranche tes dongles un par un pour trouver les vrais.')];
  return[S('Identifier le modèle',/^[0-9a-f]{4}:[0-9a-f]{4}$/.test(d.id)?`Clique sur un des boutons : chacun ouvre directement la recherche de l’ID ${d.id}. linux-hardware.org montre le nom du modèle, son type et le pilote Linux ; OEMDrivers donne la fiche Windows et ses pilotes ; la recherche web trouve les forums et les fiches produit.`:'Branche le dongle et récupère son ID avec la commande PowerShell (onglet « Tous d’un coup ») : l’appli pourra alors chercher pour toi.',{ids:1}),
   S('Conclure','C’est une clé WiFi, Bluetooth, Ethernet ou une carte son ? Elle est universelle : garde-la ou donne-la. Un récepteur de souris sans marque ? Il est lié à sa souris : recycle-le s’il est seul.',{l:['ademe']})];
@@ -429,29 +432,61 @@ let found=[],cur=-1,state={},os='win';
 try{os=localStorage.getItem('dongles-os')||'win'}catch(e){}
 const save=()=>{try{localStorage.setItem('dongles-os',os)}catch(e){}};
 
-function classify(id,hint){
- const [v]=id.split(':');
- if(DB[id]){const f=DB[id][2]||'';return{id,name:DB[id][0],kind:DB[id][1],mon:f.includes('m'),cd:f.includes('c')}}
- if(VENDORS[v])return{id,name:VENDORS[v][0]+(hint?' — '+hint:''),kind:VENDORS[v][1]};
- return{id,name:hint||'Périphérique inconnu',kind:'unknown'};
+/* reconnaissance par le nom et la catégorie Windows (Class) quand l'ID n'est pas dans la base */
+const GENERICNAME=/^(usb (input|composite) device|composite usb device|p[ée]riph[ée]rique (d[’']entr[ée]e usb|usb composite|clavier hid|conforme hid|syst[èe]me hid)|souris hid|hid[- ]compliant.*|hid keyboard device|usb device|usb receiver|unknown device|p[ée]riph[ée]rique (usb )?inconnu|mouse|keyboard|hidclass|usb|net|media|bluetooth)$/i;
+const RULES=[
+ ['hub',/\bhub\b|concentrateur|root hub/i],
+ ['xbox360',/xbox ?360/i],['xbox',/xbox/i],
+ ['sdr',/\bdvb|rtl ?28[0-9]{2}|\btuner\b|\btnt\b/i],
+ ['notdongle',/\bcamera\b|webcam|cam[ée]ra|lifecam|fingerprint|empreinte|biometric|\bfp sensor|card ?reader|lecteur de cartes?|mass storage|stockage de masse|\bdiskdrive\b|\bdisk\b|flash drive|jetflash|smart ?card|smartcardreader|touch ?screen|[ée]cran tactile|\bimage\b|\bwpd\b|billboard|\bprinter\b|imprimante/i],
+ ['bt',/bluetooth|\bbt ?[45]\.[0-9]|\bbt\b/i],
+ ['wifi',/wlan|802\.11|wi-?fi|wireless lan|wireless network|wireless adapter|r[ée]seau sans fil|\b(ac|ax|n)(150|300|600|650|1200|1300|1900)\b/i],
+ ['eth',/ethernet|gigabit|\bgbe\b|\blan\b|10\/100|\bnet\b|carte r[ée]seau/i],
+ ['audio',/audio|sound|\bson\b|headset|headphone|casque|speaker|haut-parleur|micro(phone)?\b|\bmedia\b|audioendpoint/i],
+ ['generic',/mouse|souris|keyboard|clavier|receiver|r[ée]cepteur|2\.4 ?g|dongle|wireless|sans fil|\bnano\b|combo|presenter|pr[ée]sentateur|remote|t[ée]l[ée]commande|gamepad|manette|joystick|hidclass|\bhid\b/i]
+];
+const guessKind=t=>{for(const [k,re] of RULES)if(re.test(t))return k;return null};
+function bestName(hints){
+ const parts=hints.flatMap(h=>String(h).split(/\s{2,}|\t/)).map(x=>x.trim()).filter(Boolean);
+ /* Windows : « Class FriendlyName » sur une ligne, on retire la catégorie en tête */
+ const clean=parts.map(x=>x.replace(/^(HIDClass|Mouse|Keyboard|USB|Net|MEDIA|Bluetooth|Camera|Biometric|DiskDrive|Image|WPD|SmartCardReader|AudioEndpoint|Ports|USBDevice|XnaComposite|System)\s+/,'')).filter(x=>!GENERICNAME.test(x));
+ return clean.sort((a,b)=>b.length-a.length)[0]||'';
 }
-function parse(txt){
- const out=new Map();
- /* sortie Mac (system_profiler) : « Product ID: 0x…» puis « Vendor ID: 0x… (Nom) » */
- const mac=/Product ID:\s*0x([0-9a-f]{4})[\s\S]*?Vendor ID:\s*0x([0-9a-f]{4})\s*(?:\(([^)]*)\))?/gi;let mm;
- while((mm=mac.exec(txt))){const id=(mm[2]+':'+mm[1]).toLowerCase();if(!SKIP.has(id.slice(0,4))&&!out.has(id))out.set(id,classify(id,mm[3]||''))}
- if(out.size)return[...out.values()];
- for(const line of txt.split(/\r?\n/)){
-  let m=line.match(/\b([0-9a-f]{4}):([0-9a-f]{4})\b(.*)$/i), id, hint='';
-  if(m){id=(m[1]+':'+m[2]).toLowerCase();hint=m[3].trim()}
-  else{m=line.match(/VID_([0-9a-f]{4}).{0,3}PID_([0-9a-f]{4})/i);if(m)id=(m[1]+':'+m[2]).toLowerCase()}
-  if(id&&!SKIP.has(id.slice(0,4))&&!out.has(id))out.set(id,classify(id,hint));
+function classify(id,hint){
+ const [v]=id.split(':'),hints=[].concat(hint||[]).filter(Boolean),text=hints.join(' '),nm=bestName(hints);
+ if(DB[id]){const f=DB[id][2]||'';return{id,name:DB[id][0],kind:DB[id][1],mon:f.includes('m'),cd:f.includes('c')}}
+ const g=guessKind(text);
+ if(g==='hub')return null;
+ if(VENDORS[v]){
+  const vk=VENDORS[v][1];
+  /* le fabricant donne le type, sauf si le nom dit clairement autre chose (webcam Logitech, casque, clé WiFi Realtek…) */
+  const k=g&&(vk==='unknown'||(g!=='generic'&&g!==vk&&!(vk==='gaming'&&(g==='audio'||g==='generic'))))?g:vk;
+  const vn=VENDORS[v][0].replace(/ \(.*\)$/,''),first=vn.split(' ').pop().toLowerCase();
+  return{id,name:nm?(nm.toLowerCase().includes(first)?nm:`${vn} — ${nm}`):VENDORS[v][0],kind:k,how:k===vk?'fabricant':'nom'};
  }
- return[...out.values()];
+ if(g)return{id,name:nm||NAMES[g],kind:g,how:'nom'};
+ return{id,name:nm||'Périphérique inconnu',kind:'unknown'};
+}
+const NAMES={generic:'Récepteur sans fil (souris ou clavier)',bt:'Clé Bluetooth',wifi:'Clé WiFi',eth:'Adaptateur Ethernet',audio:'Carte son ou casque USB',sdr:'Clé TNT',xbox:'Adaptateur Xbox',xbox360:'Récepteur Xbox 360',notdongle:'Appareil intégré ou autre périphérique'};
+const RANK=k=>k==='notdongle'||k==='intel'?2:k==='unknown'?1:0;
+function parse(txt){
+ const hints=new Map(),order=[];
+ const add=(id,h)=>{if(SKIP.has(id.slice(0,4)))return;if(!hints.has(id)){hints.set(id,[]);order.push(id)}if(h)hints.get(id).push(h)};
+ /* sortie Mac (system_profiler) : « Nom: » puis « Product ID: 0x… » et « Vendor ID: 0x… (Fabricant) » */
+ const mac=/(?:^|\n)\s*([^\n:]{2,60}):\s*\n(?:(?!\n\s*[^\n:]{2,60}:\s*\n)[\s\S])*?Product ID:\s*0x([0-9a-f]{4})[\s\S]*?Vendor ID:\s*0x([0-9a-f]{4})\s*(?:\(([^)]*)\))?/gi;let mm;
+ while((mm=mac.exec(txt)))add((mm[3]+':'+mm[2]).toLowerCase(),[mm[1].trim(),mm[4]||''].filter(Boolean).join('  '));
+ if(!order.length)for(const line of txt.split(/\r?\n/)){
+  let m=line.match(/\b([0-9a-f]{4}):([0-9a-f]{4})\b(.*)$/i);
+  if(m){add((m[1]+':'+m[2]).toLowerCase(),m[3].trim());continue}
+  m=line.match(/VID_([0-9a-f]{4}).{0,3}PID_([0-9a-f]{4})\S*\s*(.*)$/i);
+  if(m)add((m[1]+':'+m[2]).toLowerCase(),m[3].trim());
+ }
+ return order.map(id=>classify(id,hints.get(id))).filter(Boolean).sort((a,b)=>RANK(a.kind)-RANK(b.kind));
 }
 function start(list,note){
  found=list.map(d=>({...d}));state={};
- $('#msg').textContent=note||(list.length?`${list.length} dongle(s) reconnu(s). Passe à l’étape 2 ci-dessous.`:'Aucun identifiant trouvé : vérifie le texte collé.');
+ const nd=list.filter(d=>RANK(d.kind)===2).length,dg=list.length-nd;
+ $('#msg').textContent=note||(list.length?`${dg} dongle(s) reconnu(s)${nd?`, et ${nd} appareil(s) intégré(s) ou non-dongle(s) placé(s) en fin de liste`:''}. Passe à l’étape 2 ci-dessous.`:'Aucun identifiant trouvé : vérifie le texte collé.');
  $('#wizard').hidden=!list.length;
  if(list.length){select(0);$('#wizard').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})}
 }
@@ -471,7 +506,7 @@ function render(){
  if(s.screen==='choice'){
   $('#screen').innerHTML=`${head}<p style="margin:10px 0 0">${esc(k.sum)}</p>
   <div class="note"><b>En faire une clé WiFi ou Bluetooth ?</b> ${esc(k.conv)}</div>
-  ${!DB[d.id]&&d.kind!=='unknown'&&idLinks(d)?`<div class="note"><b>Modèle exact inconnu :</b> classé d’après son fabricant. Pour vérifier :${idLinks(d)}</div>`:''}
+  ${!DB[d.id]&&d.kind!=='unknown'&&idLinks(d)?`<div class="note"><b>Modèle exact inconnu :</b> classé d’après ${d.how==='nom'?'son nom':'son fabricant'}. Pour vérifier :${idLinks(d)}</div>`:''}
   <div class="q">${esc(k.q)}</div>
   <div class="choices">${k.opts.map(o=>`<button data-path="${o[0]}">${o[4]?'<span class="rec">Conseillé</span>':''}<b>${esc(o[1])}</b><span>${esc(o[2])}</span><i class="tape">${esc(o[3])}</i></button>`).join('')}</div>`;
   return;
