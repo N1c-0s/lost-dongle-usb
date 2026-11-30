@@ -604,11 +604,11 @@ async function hidKnown(silent){
 }
 $('#hid').addEventListener('click',async()=>{
  if(!hidOK){$('#msg').textContent='Ce navigateur ne gère pas la détection directe : utilise Edge ou Chrome sur ordinateur, ou la commande PowerShell.';return}
- if(!hidAllowed){$('#msg').textContent='Détection bloquée dans cet aperçu : ouvre tri-dongles-usb.netlify.app dans son propre onglet.';return}
+ if(!hidAllowed){$('#msg').textContent='Détection bloquée dans cet aperçu : ouvre n1c-0s.github.io/lost-dongle-usb dans son propre onglet.';return}
  try{const devs=await navigator.hid.requestDevice({filters:[]});
   if(!devs.length){$('#msg').textContent='Aucun périphérique choisi.';return}
   addFound(devs.map(hidToDongle))}
- catch(e){$('#msg').textContent=e&&e.name==='SecurityError'?'Détection bloquée dans ce cadre : ouvre tri-dongles-usb.netlify.app dans son propre onglet.':'Aucun périphérique choisi.'}
+ catch(e){$('#msg').textContent=e&&e.name==='SecurityError'?'Détection bloquée dans ce cadre : ouvre n1c-0s.github.io/lost-dongle-usb dans son propre onglet.':'Aucun périphérique choisi.'}
 });
 $('#hidclear').addEventListener('click',()=>{found=[];state={};$('#wizard').hidden=true;$('#msg').textContent='Liste vidée.'});
 if(hidOK&&hidAllowed){
