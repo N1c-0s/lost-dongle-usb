@@ -142,8 +142,14 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:
     <div class="eyes" id="eyes"></div>
   </div>
   <div class="panel" id="p-hid" hidden>
-    <p class="hint" style="margin:0">Pour les récepteurs de souris, claviers et manettes, dans Chrome ou Edge sur ordinateur. Les clés WiFi, Bluetooth, TNT et Ethernet n'apparaissent pas ici : utilise « Tous d'un coup (PowerShell) ».</p>
-    <div class="row"><button class="pri" id="hid">Choisir un récepteur branché</button></div>
+    <p class="hint" style="margin:0 0 10px">Pour les récepteurs de souris, claviers et manettes, dans Edge ou Chrome sur ordinateur. Les clés WiFi, Bluetooth, TNT et Ethernet n'apparaissent pas ici : utilise « Tous d'un coup (PowerShell) ».</p>
+    <div class="note" id="hidframe" hidden><b>Détection bloquée dans cet aperçu.</b> Ouvre l'appli dans son propre onglet pour l'utiliser : <a href="https://tri-dongles-usb.netlify.app" target="_blank" rel="noopener">tri-dongles-usb.netlify.app</a></div>
+    <ol class="ps">
+      <li>Branche un récepteur, puis clique sur le bouton : Edge ouvre une petite fenêtre avec la liste des périphériques.</li>
+      <li>Choisis le récepteur, puis « Se connecter ». Il apparaît souvent sous le nom de la souris (« Wireless Mouse »), « USB Receiver » ou « 2.4G Receiver ». S'il apparaît plusieurs fois, choisis n'importe laquelle.</li>
+      <li>Recommence pour le suivant : la liste s'allonge. Edge s'en souviendra : la prochaine fois, un récepteur déjà choisi s'ajoute tout seul dès qu'il est branché.</li>
+    </ol>
+    <div class="row" style="margin-top:0"><button class="pri" id="hid">Ajouter un récepteur branché</button><button id="hidclear">Vider la liste</button></div>
   </div>
   <div class="msg" id="msg" role="status"></div>
   <p class="known" id="known"></p>
@@ -216,7 +222,7 @@ const KINDS={
   opts:[['keep','Oui : les remettre ensemble','Vérifier qu’ils marchent, les garder ou les donner ensemble.','Garder',1],['try','Non, mais j’ai une autre souris Logitech','Tentative avec Solaar (Linux uniquement, certains modèles).','Réappairer'],['deee','Non : le recycler','Seul, il n’a plus d’usage.','DEEE']]},
  generic:{label:'Lié à sa souris',cls:'k-bad',sum:'Récepteur 2,4 GHz propriétaire : appairé en usine avec une seule souris ou un seul clavier.',conv:NOCONV,
   q:'As-tu encore la souris ou le clavier d’origine ?',
-  opts:[['keep','Oui : les remettre ensemble','Vérifier qu’ils marchent, les garder ou les donner.','Garder',1],['deee','Non : le recycler','Sans son appareil, il ne peut pas resservir.','DEEE']]},
+  opts:[['keep','Oui : les remettre ensemble','Vérifier qu’ils marchent, les garder ou les donner.','Garder',1],['repair','Non, mais j’ai une autre souris sans récepteur','Tenter le réappairage : un bouton caché ou une combinaison de clics, sans outil.','Réappairer'],['deee','Non : le recycler','Sans souris compatible, il ne peut pas resservir.','DEEE']]},
  xbox:{label:'Réutilisable',cls:'k-ok',sum:'Adaptateur sans fil Xbox : relie jusqu’à 8 manettes Xbox One ou Series (et des casques Xbox) à un PC, sans Bluetooth.',
   conv:'Non : il parle le protocole Xbox Wireless, propre à Microsoft. Ce n’est ni du WiFi ni du Bluetooth classique.',
   q:'As-tu une manette Xbox One ou Series ?',
@@ -355,6 +361,18 @@ function steps(d,path,os){
   if(path==='give')return[LABEL(d,'référence notée'),GIVE];
   return[DEEE];
  }
+ if(k==='generic'&&path==='repair'){
+  const T=(t,how)=>S(t,`Débranche le récepteur et éteins la souris. Rebranche le récepteur, allume la souris, puis dans les 10 secondes : ${how} Bouge ensuite la souris : si le curseur suit, c’est gagné.`,{ok:1});
+  return[S('Préparer','Mets des piles neuves (ou recharge la souris). Branche le récepteur directement sur le PC, pas sur un hub ni à l’arrière d’un écran. Éteins les autres souris et claviers sans fil autour, et garde la souris à 10–20 cm du récepteur. Ces procédures sont courantes mais pas universelles ; aucune ne peut abîmer quoi que ce soit.'),
+   S('Chercher un bouton d’appairage','Retourne la souris et ouvre le capot des piles : cherche un petit bouton « Connect », « Pair », « ID », « Link » ou un trou d’épingle. Si tu en trouves un : branche le récepteur, allume la souris et maintiens ce bouton 3 à 5 secondes, jusqu’à ce qu’une LED clignote. Pas de bouton ? Passe à l’essai suivant.',{ok:1}),
+   T('Essai 1 : clic droit + molette','maintiens le clic droit et le clic de la molette ensemble pendant 3 à 5 secondes.'),
+   T('Essai 2 : clic gauche + clic droit','maintiens le clic gauche et le clic droit ensemble pendant 3 à 5 secondes. Si rien ne se passe, recommence avec les trois boutons à la fois.'),
+   T('Essai 3 : molette + bouton DPI','maintiens le clic de la molette et le bouton DPI (souvent juste derrière la molette) pendant 3 à 5 secondes.'),
+   S('Essai 4 : allumer en maintenant la molette','Débranche le récepteur et éteins la souris. Rebranche le récepteur. Maintiens le clic de la molette enfoncé, allume la souris sans le relâcher, et garde-le 5 secondes. Bouge ensuite la souris : si le curseur suit, c’est gagné.',{ok:1}),
+   S('Rien n’a marché','Ce récepteur et cette souris n’utilisent pas la même puce radio : ils ne s’appaireront pas. Refais le parcours avec une autre souris orpheline, de préférence de la même marque ou de la même gamme. Si aucune ne marche, recycle le récepteur.',{l:['ademe','eco']})];
+ }
+ if(k==='generic'&&path==='repair-ok')return[S('Ça marche !','Bravo : ce récepteur a une nouvelle souris. Débranche et rebranche le récepteur, et redémarre le PC si tu peux : la souris doit revenir toute seule. Si elle se déconnecte un jour, refais la même manipulation.'),
+  TEST('que la souris fonctionne','déplacement, clics et molette, sur toute la largeur du bureau.'),LABEL(d,'réappairé')];
  if(k==='nano'||k==='generic'){
   if(path==='keep')return[S('Les rebrancher ensemble','Branche le récepteur et allume la souris (piles neuves si besoin) : elle doit fonctionner tout de suite, sans logiciel, car ils sont appairés en usine.'),
    S('Si ça ne marche pas','Essaie un autre port USB et d’autres piles. Certaines souris ont un bouton « Connect » à presser après avoir branché le récepteur.'),
@@ -449,7 +467,7 @@ const guessKind=t=>{for(const [k,re] of RULES)if(re.test(t))return k;return null
 function bestName(hints){
  const parts=hints.flatMap(h=>String(h).split(/\s{2,}|\t/)).map(x=>x.trim()).filter(Boolean);
  /* Windows : « Class FriendlyName » sur une ligne, on retire la catégorie en tête */
- const clean=parts.map(x=>x.replace(/^(HIDClass|Mouse|Keyboard|USB|Net|MEDIA|Bluetooth|Camera|Biometric|DiskDrive|Image|WPD|SmartCardReader|AudioEndpoint|Ports|USBDevice|XnaComposite|System)\s+/,'')).filter(x=>!GENERICNAME.test(x));
+ const clean=parts.filter(x=>!GENERICNAME.test(x)&&!/^(hidclass|mouse|keyboard|usb|net|media|bluetooth|camera|biometric|diskdrive|image|wpd|smartcardreader|audioendpoint|ports|usbdevice|xnacomposite|system|gamepad)( |$)/i.test(x)||/ .{3,}/.test(x)&&!GENERICNAME.test(x)&&!/^(hidclass|mouse|keyboard|net|media|camera|biometric|diskdrive|image|wpd|smartcardreader|audioendpoint|ports|usbdevice|xnacomposite|system|gamepad)$/i.test(x));
  return clean.sort((a,b)=>b.length-a.length)[0]||'';
 }
 function classify(id,hint){
@@ -519,7 +537,7 @@ function render(){
   <div class="nav"><button data-back="1">← Revoir les étapes</button>${nxt>=0?`<button class="pri" data-sel="${nxt}">Dongle suivant : ${esc(found[nxt].name)} →</button>`:`<button class="pri" data-again="1">Analyser d’autres dongles</button>`}</div>`;
   return;
  }
- const i=Math.min(s.step,n-1),x=st[i],opt=k.opts.find(o=>o[0]===s.path);
+ const i=Math.min(s.step,n-1),x=st[i],opt=k.opts.find(o=>o[0]===s.path.replace(/-ok$/,''));
  $('#screen').innerHTML=`${head}
  <p class="hint" style="margin:14px 0 0">${esc(opt[1])} · étape ${i+1} sur ${n}</p><div class="bar"><i style="width:${(i+1)/n*100}%"></i></div>
  <div class="step"><h3>${esc(x.t)}</h3>${x.p?`<p>${esc(x.p)}</p>`:''}
@@ -527,19 +545,20 @@ function render(){
  ${x.tpl?`<pre class="tpl">${esc(x.tpl)}</pre><button data-copy="tpl">Copier le texte de l’annonce</button>`:''}
  <span class="hint" id="cpy" role="status"></span>
  ${x.ids?idLinks(d):''}${links(x.l)}</div>
- <div class="nav"><button data-prev="1">← ${i===0?'Changer de choix':'Étape précédente'}</button><button class="pri" data-next="1">${i===n-1?'C’est fait : terminer ✓':'C’est fait : étape suivante →'}</button></div>`;
+ <div class="nav"><button data-prev="1">← ${i===0?'Changer de choix':'Étape précédente'}</button>${x.ok?`<span class="row" style="margin:0"><button data-next="1">Ça ne marche pas : essai suivant →</button><button class="pri" data-ok="1">Ça marche ! ✓</button></span>`:`<button class="pri" data-next="1">${i===n-1?(s.path==='repair'?'Terminer : à recycler':'C’est fait : terminer ✓'):'C’est fait : étape suivante →'}</button>`}</div>`;
 }
 function finish(){
- const d=found[cur],s=state[cur],o=KINDS[d.kind].opts.find(o=>o[0]===s.path);
- s.dest=o[3];s.done=true;s.screen='done';
+ const d=found[cur],s=state[cur],o=KINDS[d.kind].opts.find(o=>o[0]===s.path.replace(/-ok$/,''));
+ s.dest=s.path==='repair'?'DEEE':o[3];s.done=true;s.screen='done';
  renderList();render();
 }
 $('#screen').addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;const s=state[cur];
  if(b.dataset.os){os=b.dataset.os;save();render();return}
  if(b.dataset.path){s.path=b.dataset.path;s.step=0;s.screen='step';render()}
+ else if(b.dataset.ok){s.path='repair-ok';s.step=0;render()}
  else if(b.dataset.next){const n=steps(found[cur],s.path,os).length;if(s.step>=n-1)finish();else{s.step++;render()}}
- else if(b.dataset.prev){if(s.step>0)s.step--;else s.screen='choice';render()}
+ else if(b.dataset.prev){if(s.step>0)s.step--;else if(s.path==='repair-ok'){s.path='repair';s.step=1}else s.screen='choice';render()}
  else if(b.dataset.back){s.screen='step';s.step=0;render()}
  else if(b.dataset.sel){select(+b.dataset.sel)}
  else if(b.dataset.again){$('#src').value='';$('#src').focus();window.scrollTo({top:0})}
@@ -559,13 +578,44 @@ $('#go').addEventListener('click',()=>start(parse($('#src').value)));
 $('#demo').addEventListener('click',()=>{$('#src').value='USB\\VID_046D&PID_C52B&REV_1203\nBus 001 Device 006: ID 0a12:0001 Cambridge Silicon Radio, Ltd Bluetooth Dongle (HCI mode)\nBus 001 Device 007: ID 0cf3:9271 Qualcomm Atheros Communications AR9271 802.11n\nBus 001 Device 008: ID 0bda:2838 Realtek Semiconductor Corp. RTL2838 DVB-T\nUSB\\VID_045E&PID_02FE&REV_0100\nUSB\\VID_1EA7&PID_0064&REV_0200';start(parse($('#src').value))});
 $('#eyes').addEventListener('click',e=>{const b=e.target.closest('[data-eye]');if(!b)return;const [id,name]=EYES[b.dataset.eye];
  const d=id.startsWith('x:')?{id:'identifié à l’œil',name,kind:id.slice(2)}:{...classify(id),id:'identifié à l’œil'};start([d],'Identifié à l’œil : vérifie l’ID dès que possible. Passe à l’étape 2 ci-dessous.')});
+/* ---------- détection directe (WebHID) ---------- */
+const hidOK='hid' in navigator;
+let hidAllowed=hidOK;try{if(document.permissionsPolicy&&!document.permissionsPolicy.allowsFeature('hid'))hidAllowed=false;else if(document.featurePolicy&&!document.featurePolicy.allowsFeature('hid'))hidAllowed=false}catch(e){}
+if(hidOK&&!hidAllowed)$('#hidframe').hidden=false;
+const USAGE={'1:2':'mouse','1:1':'mouse','1:6':'keyboard','1:7':'keyboard','1:4':'gamepad','1:5':'gamepad'};
+function hidToDongle(dev){
+ const id=dev.vendorId.toString(16).padStart(4,'0')+':'+dev.productId.toString(16).padStart(4,'0');
+ const words=[...new Set((dev.collections||[]).map(c=>USAGE[c.usagePage+':'+c.usage]).filter(Boolean))];
+ const d=classify(id,[dev.productName||'',words.join(' ')]);
+ const fr=words.map(w=>({mouse:'souris',keyboard:'clavier',gamepad:'manette'}[w])).join(' + ');
+ if(d&&fr&&!DB[id])d.name=d.name===NAMES[d.kind]?`Récepteur sans fil (${fr})`:`${d.name} (${fr})`;
+ return d;
+}
+function addFound(list,note){
+ const fresh=list.filter(Boolean).filter(d=>!found.some(f=>f.id===d.id));
+ if(!fresh.length){$('#msg').textContent=note||'Ce récepteur est déjà dans la liste.';return}
+ if($('#wizard').hidden||!found.length){start([...found,...fresh],note);return}
+ found.push(...fresh);select(found.length-fresh.length);
+ $('#msg').textContent=note||`${fresh.length} récepteur(s) ajouté(s) : ${fresh.map(d=>d.name).join(', ')}.`;
+}
+async function hidKnown(silent){
+ if(!hidOK||!hidAllowed)return;
+ try{const devs=await navigator.hid.getDevices();if(devs.length)addFound(devs.map(hidToDongle),silent?`${devs.length} récepteur(s) déjà autorisé(s) et branché(s), ajouté(s) automatiquement.`:undefined)}catch(e){}
+}
 $('#hid').addEventListener('click',async()=>{
- if(!('hid' in navigator)){$('#msg').textContent='Ce navigateur ne gère pas la détection directe : utilise Chrome ou Edge sur ordinateur, ou « Coller l’ID ».';return}
- try{const devs=await navigator.hid.requestDevice({filters:[]});if(!devs.length){$('#msg').textContent='Aucun périphérique choisi.';return}
-  const m=new Map();for(const d of devs){const id=d.vendorId.toString(16).padStart(4,'0')+':'+d.productId.toString(16).padStart(4,'0');if(!m.has(id))m.set(id,classify(id,d.productName))}
-  start([...m.values()])}
- catch(e){$('#msg').textContent='Détection bloquée dans ce cadre : ouvre la page dans son propre onglet, ou utilise « Coller l’ID ».'}
+ if(!hidOK){$('#msg').textContent='Ce navigateur ne gère pas la détection directe : utilise Edge ou Chrome sur ordinateur, ou la commande PowerShell.';return}
+ if(!hidAllowed){$('#msg').textContent='Détection bloquée dans cet aperçu : ouvre tri-dongles-usb.netlify.app dans son propre onglet.';return}
+ try{const devs=await navigator.hid.requestDevice({filters:[]});
+  if(!devs.length){$('#msg').textContent='Aucun périphérique choisi.';return}
+  addFound(devs.map(hidToDongle))}
+ catch(e){$('#msg').textContent=e&&e.name==='SecurityError'?'Détection bloquée dans ce cadre : ouvre tri-dongles-usb.netlify.app dans son propre onglet.':'Aucun périphérique choisi.'}
 });
+$('#hidclear').addEventListener('click',()=>{found=[];state={};$('#wizard').hidden=true;$('#msg').textContent='Liste vidée.'});
+if(hidOK&&hidAllowed){
+ navigator.hid.addEventListener('connect',e=>{const d=hidToDongle(e.device);if(d)addFound([d],`Récepteur branché et reconnu : ${d.name}.`)});
+}
+$('#t-hid').addEventListener('click',()=>hidKnown(true));
+
 }
 </script>
 </body>
