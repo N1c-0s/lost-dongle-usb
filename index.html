@@ -442,7 +442,7 @@ function steps(d,path,os){
  }
  if(k==='notdongle')return[S('Rien à faire','Il ne s’agit pas d’un dongle. Si tu as un doute, débranche tes dongles un par un et relance la commande : ce qui reste est intégré au PC.')];
  if(k==='intel')return[S('Rien à faire','Ce module est intégré à ton PC. Débranche tes dongles un par un pour trouver les vrais.')];
- return[S('Identifier le modèle',/^[0-9a-f]{4}:[0-9a-f]{4}$/.test(d.id)?`Clique sur un des boutons : chacun ouvre directement la recherche de l’ID ${d.id}. linux-hardware.org montre le nom du modèle, son type et le pilote Linux ; OEMDrivers donne la fiche Windows et ses pilotes ; la recherche web trouve les forums et les fiches produit.`:'Branche le dongle et récupère son ID avec la commande PowerShell (onglet « Tous d’un coup ») : l’appli pourra alors chercher pour toi.',{ids:1}),
+ return[S('Identifier le modèle',/^[0-9a-f]{4}:[0-9a-f]{4}$/.test(d.id)?`Clique sur un des boutons : chacun ouvre directement la recherche de l’ID ${d.id}. linux-hardware.org montre le nom du modèle, son type et le pilote Linux ; Driver Fusion liste tous les appareils connus de ce fabricant, avec leurs pilotes Windows (cherche ${d.id.slice(5).toUpperCase()} dans la page) ; la recherche web trouve les forums et les fiches produit.`:'Branche le dongle et récupère son ID avec la commande PowerShell (onglet « Tous d’un coup ») : l’appli pourra alors chercher pour toi.',{ids:1}),
   S('Conclure','C’est une clé WiFi, Bluetooth, Ethernet ou une carte son ? Elle est universelle : garde-la ou donne-la. Un récepteur de souris sans marque ? Il est lié à sa souris : recycle-le s’il est seul.',{l:['ademe']})];
 }
 
@@ -527,7 +527,7 @@ function renderList(){
 function select(i){cur=i;if(!state[i])state[i]={screen:'choice'};renderList();render()}
 const osBar=()=>`<div class="os">Ton ordinateur :${[['win','Windows'],['mac','Mac'],['linux','Linux']].map(([v,t])=>`<button data-os="${v}" aria-pressed="${os===v}">${t}</button>`).join('')}</div>`;
 const idLinks=d=>{const m=/^([0-9a-f]{4}):([0-9a-f]{4})$/.exec(d.id);if(!m)return'';const [,v,p]=m;
- const a=[[`Chercher ${v}:${p} sur linux-hardware.org`,`https://linux-hardware.org/?id=usb%3A${v}-${p}`],[`Fiche et pilotes Windows (OEMDrivers)`,`https://oemdrivers.com/devid/usb-vid_${v}-pid_${p}`],[`Recherche web « ${v}:${p} »`,`https://duckduckgo.com/?q=${encodeURIComponent('"'+v+':'+p+'" usb')}`]];
+ const a=[[`Chercher ${v}:${p} sur linux-hardware.org`,`https://linux-hardware.org/?id=usb%3A${v}-${p}`],[`Appareils du fabricant ${v} (Driver Fusion)`,`https://treexy.com/products/driver-fusion/database/id/usb/vid_${v}/`],[`Recherche web « ${v}:${p} »`,`https://duckduckgo.com/?q=${encodeURIComponent('"'+v+':'+p+'" usb')}`]];
  return`<div class="lk">${a.map(([t,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('')}</div>`};
 const links=l=>l&&l.length?`<div class="lk">${l.map(k=>`<a href="${esc(L[k][1])}" target="_blank" rel="noopener">${esc(L[k][0])}</a>`).join('')}</div>`:'';
 function render(){
